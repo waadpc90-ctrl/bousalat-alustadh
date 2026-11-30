@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>بوصلة الأستاذ v4.4</title>
+    <title>بوصلة الأستاذ v4.5</title>
     <!-- iOS & Safari PWA Fullscreen Standalone Meta Tags -->
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -674,6 +674,7 @@
             border-radius: 18px;
             padding: 12px;
             display: flex;
+            flex-wrap: wrap;
             align-items: center;
             justify-content: space-between;
             gap: 8px;
@@ -718,6 +719,7 @@
             align-items: center;
             gap: 5px;
             flex-shrink: 0;
+            margin-inline-start: auto;
         }
         .std-act-icon {
             width: 32px;
@@ -856,8 +858,8 @@
         // ============================================================
         // PART 2: DATA MODEL, IRAQI MINISTRY CALCULATOR & STATE ENGINE
         // ============================================================
-        const APP_VERSION_NAME = "4.4";
-        const APP_VERSION_CODE = 17;
+        const APP_VERSION_NAME = "4.5";
+        const APP_VERSION_CODE = 18;
         const STORAGE_KEY = "waad_compass_v44_ios_db";
         const WEEK_DAYS = ["الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس"];
         const BEHAVIOR_TAGS = [
@@ -1014,7 +1016,8 @@
             lock_open: '<path d="M12 17c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm6-9h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6h1.9c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm0 12H6V10h12v10z"/>',
             mic: '<path d="M12 14c1.66 0 2.99-1.34 2.99-3L15 5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.3-3c0 3-2.54 5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c3.28-.48 6-3.3 6-6.72h-1.7z"/>',
             close: '<path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>',
-            share: '<path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92 1.61 0 2.92-1.31 2.92-2.92s-1.31-2.92-2.92-2.92z"/>'
+            share: '<path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92 1.61 0 2.92-1.31 2.92-2.92s-1.31-2.92-2.92-2.92z"/>',
+            swap_horiz: '<path d="M6.99 11L3 15l3.99 4v-3H14v-2H6.99v-3zM21 9l-3.99-4v3H10v2h7.01v3L21 9z"/>'
         };
 
         function matIcon(name, sizePx = 18, color = 'currentColor') {
@@ -2000,12 +2003,13 @@
                 const hwCol = missingHw > 0 ? "#FFFFFF" : "#7C3AED";
                 const starBg = state.darkMode ? "rgba(245,158,11,0.2)" : "#FEF3C7";
                 const chatBg = state.darkMode ? "rgba(16,185,129,0.2)" : "#D1FAE5";
+                const transferBg = state.darkMode ? "rgba(14,165,233,0.22)" : "#E0F2FE";
                 const editBg = state.darkMode ? "#1E293B" : "#EEF2FF";
                 const delBg = state.darkMode ? "rgba(225,29,72,0.2)" : "#FFE4E6";
 
                 return `
                 <div class="student-row-card ${isSelectedForDelete ? 'selected-del' : ''}" onclick="handleStudentRowCardClick('${std.id}')">
-                    <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;">
+                    <div style="display:flex;align-items:center;gap:8px;min-width:165px;flex:1;">
                         <div class="std-idx-box ${isSelectedForDelete ? 'checked' : ''}" onclick="event.stopPropagation(); toggleSelectStudentForDelete('${std.id}')">
                             ${isSelectedForDelete ? '✓' : (idx + 1)}
                         </div>
@@ -2014,8 +2018,8 @@
                                 ${escapeHtml(std.name)}
                             </div>
                             <div style="display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin-top:2px;">
-                                <span style="background:${state.darkMode ? 'rgba(99,102,241,0.18)' : '#EEF2FF'};color:${state.darkMode ? '#818CF8' : '#4338CA'};border-radius:6px;padding:1px 6px;font-size:10px;font-weight:900;">
-                                    شعبة ${escapeHtml(std.section)}
+                                <span onclick="event.stopPropagation(); openTransferSectionModal('${std.id}')" title="اضغط لنقل الطالب إلى شعبة أخرى" style="cursor:pointer;background:${state.darkMode ? 'rgba(14,165,233,0.18)' : '#E0F2FE'};color:${state.darkMode ? '#38BDF8' : '#0369A1'};border:1px solid ${state.darkMode ? 'rgba(56,189,248,0.4)' : '#BAE6FD'};border-radius:6px;padding:1px 7px;font-size:10px;font-weight:900;">
+                                    شعبة ${escapeHtml(std.section)} ⇄
                                 </span>
                                 ${isIntisab ? `
                                     <span style="background:${state.darkMode ? 'rgba(139,92,246,0.25)' : '#F3E8FF'};color:${state.darkMode ? '#D8B4FE' : '#7C3AED'};border:1px solid rgba(139,92,246,0.45);border-radius:6px;padding:1px 6px;font-size:10px;font-weight:900;">
@@ -2031,6 +2035,9 @@
                         </div>
                     </div>
                     <div class="std-mini-actions" onclick="event.stopPropagation()">
+                        <button class="std-act-icon" style="background:${transferBg};color:#0284C7;" onclick="openTransferSectionModal('${std.id}')" title="نقل الطالب إلى شعبة أخرى">
+                            ${matIcon('swap_horiz', 16, '#0284C7')}
+                        </button>
                         <button class="std-act-icon" style="background:${hwBg};color:${hwCol};" onclick="openStudentHomeworkModal('${std.id}')" title="سجل الواجبات">
                             ${matIcon('menu_book', 16, hwCol)}
                         </button>
@@ -3713,6 +3720,67 @@
             const m = state.activeModal;
             if (!m) return "";
 
+            // 0. Dedicated Transfer Student Section Modal
+            if (m.type === "transfer_section") {
+                const std = state.students.find(s => s.id === m.studentId);
+                if (!std) return "";
+                const curStage = getCurrentStage();
+                const matchedDept = (state.settings.structure || []).find(d => d.name === std.dept);
+                const matchedStage = matchedDept && (matchedDept.stages || []).find(st => st.name === std.stage);
+                const availableSections = Array.from(new Set((matchedStage && matchedStage.sections && matchedStage.sections.length ? matchedStage.sections : (curStage.sections || ["أ"]))));
+                const chosenSec = (m.customSection || "").trim() || (m.selectedSection || "").trim();
+                const canConfirm = !!chosenSec && chosenSec !== std.section;
+
+                return `
+                <div class="modal-backdrop" onclick="closeModal()">
+                    <div class="modal-sheet" onclick="event.stopPropagation()" style="max-width:440px;">
+                        <div style="background:linear-gradient(135deg,#0284C7,#2563EB);padding:16px;color:#FFF;display:flex;align-items:center;justify-content:space-between;">
+                            <div style="display:flex;align-items:center;gap:10px;">
+                                <div style="width:40px;height:40px;border-radius:12px;background:rgba(255,255,255,0.18);display:flex;align-items:center;justify-content:center;">
+                                    ${matIcon('swap_horiz', 22, '#FFFFFF')}
+                                </div>
+                                <div>
+                                    <div style="font-size:15px;font-weight:900;">نقل الطالب إلى شعبة أخرى</div>
+                                    <div style="font-size:11px;font-weight:800;color:#E0F2FE;">${escapeHtml(std.name)} • الحالية: شعبة (${escapeHtml(std.section)})</div>
+                                </div>
+                            </div>
+                            <button onclick="closeModal()" style="width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,0.16);color:#FFF;font-size:14px;">✕</button>
+                        </div>
+                        <div class="modal-body" style="display:flex;flex-direction:column;gap:12px;">
+                            <div style="border-radius:12px;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.35);padding:9px 10px;font-size:11px;font-weight:800;color:var(--text-primary);line-height:1.55;">
+                                ✅ سيتم نقل الطالب مع <strong>100% من سجلاته</strong> تلقائياً (الدرجات، السعي، القرار، الغيابات، الواجبات، السلوك، والملاحظات المؤرخة).
+                            </div>
+
+                            <div>
+                                <div style="font-size:11px;font-weight:900;color:var(--text-muted);margin-bottom:6px;">اختر الشعبة المستهدفة في (${escapeHtml(std.stage)}):</div>
+                                <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                                    ${availableSections.map((secItem, sIdx) => {
+                                        const isCur = secItem === std.section;
+                                        const isSel = !m.customSection && m.selectedSection === secItem;
+                                        const bg = isCur ? '#4F46E5' : (isSel ? '#0284C7' : 'var(--bg-sub)');
+                                        const brd = isCur ? '#4F46E5' : (isSel ? '#0369A1' : 'var(--border-color)');
+                                        const col = (isCur || isSel) ? '#FFF' : 'var(--text-primary)';
+                                        return `<button ${isCur ? 'disabled' : `onclick="selectTransferModalSection(${sIdx})"`} style="border-radius:10px;padding:8px 12px;font-size:12px;font-weight:900;background:${bg};border:1px solid ${brd};color:${col};">${isCur ? `شعبة (${escapeHtml(secItem)}) • الحالية` : `شعبة (${escapeHtml(secItem)})`}</button>`;
+                                    }).join("")}
+                                </div>
+                            </div>
+
+                            <div>
+                                <div style="font-size:11px;font-weight:900;color:var(--text-muted);margin-bottom:5px;">أو اكتب اسم شعبة جديدة (تُضاف تلقائياً للصف):</div>
+                                <input type="text" id="transfer-custom-sec-inp" class="field-input" value="${escapeHtml(m.customSection || "")}" oninput="handleTransferCustomInput(this.value)" placeholder="مثال: ب، ج، د، هـ..." />
+                            </div>
+
+                            <div style="display:grid;grid-template-columns:1.5fr 0.7fr;gap:8px;margin-top:2px;">
+                                <button id="confirm-transfer-modal-btn" onclick="confirmTransferModalSubmit('${std.id}')" style="height:44px;border-radius:12px;background:${canConfirm ? '#059669' : '#94A3B8'};color:#FFF;font-size:12px;font-weight:900;">
+                                    ${canConfirm ? `تأكيد النقل إلى شعبة (${escapeHtml(chosenSec)}) ✅` : 'اختر أو اكتب الشعبة'}
+                                </button>
+                                <button onclick="closeModal()" style="height:44px;border-radius:12px;background:var(--bg-sub);border:1px solid var(--border-color);color:var(--text-secondary);font-size:12px;font-weight:900;">إلغاء</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>`;
+            }
+
             // 1. StudentProfileModal
             if (m.type === "profile") {
                 const std = state.students.find(s => s.id === m.studentId);
@@ -3734,9 +3802,12 @@
                     ? m.pendingTransferSection
                     : "";
 
-                const transferSectionHtml = availableSections.length > 1 ? `
-                    <div style="border-radius:16px;background:var(--bg-sub);border:1px solid rgba(99,102,241,0.32);padding:10px;display:flex;flex-direction:column;gap:8px;">
-                        <div style="font-size:11px;font-weight:900;color:var(--indigo-500);">🔄 نقل الطالب إلى شعبة أخرى (بكامل درجاته وسجلاته):</div>
+                const transferSectionHtml = `
+                    <div style="border-radius:16px;background:var(--bg-sub);border:1px solid rgba(14,165,233,0.4);padding:10px;display:flex;flex-direction:column;gap:8px;">
+                        <div style="font-size:11px;font-weight:900;color:#0284C7;display:flex;align-items:center;gap:5px;">
+                            ${matIcon('swap_horiz', 16, '#0284C7')}
+                            <span>نقل الطالب إلى شعبة أخرى (بكامل درجاته وسجلاته):</span>
+                        </div>
                         <div style="display:flex;flex-wrap:wrap;gap:6px;">
                             ${availableSections.map((secItem, sIdx) => {
                                 const isCur = secItem === std.section;
@@ -3746,6 +3817,10 @@
                                 const col = (isCur || isPend) ? '#FFF' : 'var(--text-primary)';
                                 return `<button ${isCur ? 'disabled' : `onclick="selectPendingTransferSection(${sIdx})"`} style="border-radius:10px;padding:7px 11px;font-size:11px;font-weight:900;background:${bg};border:1px solid ${brd};color:${col};opacity:${isCur ? '1' : '0.95'};">${isCur ? `شعبة (${escapeHtml(secItem)}) • الحالية` : `شعبة (${escapeHtml(secItem)})`}</button>`;
                             }).join("")}
+                        </div>
+                        <div style="display:flex;gap:6px;">
+                            <input type="text" id="profile-custom-sec-inp" class="field-input" style="padding:7px 10px;font-size:11px;" placeholder="أو اكتب اسم شعبة جديدة (مثال: ب، ج)..." />
+                            <button onclick="confirmProfileCustomTransfer('${std.id}')" style="border-radius:10px;background:#0284C7;color:#FFF;padding:0 12px;font-size:11px;font-weight:900;white-space:nowrap;">نقل ⇄</button>
                         </div>
                         ${pendingTransferSec ? `
                             <div style="border-radius:12px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.45);padding:9px;display:flex;flex-direction:column;gap:7px;">
@@ -3759,7 +3834,7 @@
                             </div>
                         ` : ''}
                     </div>
-                ` : '';
+                `;
 
                 const behaviorChips = BEHAVIOR_TAGS.map(tag => {
                     const active = tags.includes(tag);
@@ -4535,6 +4610,82 @@
             state.formIsIntisab = false;
         }
 
+        function openTransferSectionModal(studentId) {
+            const std = state.students.find(s => s.id === studentId);
+            if (!std) return;
+            state.activeModal = {
+                type: "transfer_section",
+                studentId: std.id,
+                selectedSection: "",
+                customSection: ""
+            };
+            renderApp();
+        }
+
+        function selectTransferModalSection(secIdx) {
+            if (!state.activeModal || state.activeModal.type !== "transfer_section") return;
+            const std = state.students.find(s => s.id === state.activeModal.studentId);
+            if (!std) return;
+            const matchedDept = (state.settings.structure || []).find(d => d.name === std.dept);
+            const matchedStage = matchedDept && (matchedDept.stages || []).find(st => st.name === std.stage);
+            const secs = Array.from(new Set((matchedStage && matchedStage.sections && matchedStage.sections.length ? matchedStage.sections : (getCurrentStage().sections || ["أ"]))));
+            const targetSec = secs[secIdx];
+            if (!targetSec || targetSec === std.section) return;
+            state.activeModal.selectedSection = targetSec;
+            state.activeModal.customSection = "";
+            renderApp();
+        }
+
+        function handleTransferCustomInput(val) {
+            if (!state.activeModal || state.activeModal.type !== "transfer_section") return;
+            const std = state.students.find(s => s.id === state.activeModal.studentId);
+            state.activeModal.customSection = val;
+            if ((val || "").trim()) {
+                state.activeModal.selectedSection = "";
+            }
+            const btn = document.getElementById("confirm-transfer-modal-btn");
+            if (btn && std) {
+                const chosen = (val || "").trim() || (state.activeModal.selectedSection || "").trim();
+                const ok = !!chosen && chosen !== std.section;
+                btn.style.background = ok ? "#059669" : "#94A3B8";
+                btn.textContent = ok ? `تأكيد النقل إلى شعبة (${chosen}) ✅` : "اختر أو اكتب الشعبة";
+            }
+        }
+
+        function confirmTransferModalSubmit(studentId) {
+            if (!state.activeModal || state.activeModal.type !== "transfer_section") return;
+            const inp = document.getElementById("transfer-custom-sec-inp");
+            const customVal = inp ? inp.value.trim() : (state.activeModal.customSection || "").trim();
+            const targetSec = customVal || (state.activeModal.selectedSection || "").trim();
+            const std = state.students.find(s => s.id === studentId);
+            if (!std) return;
+            if (!targetSec) {
+                showToast("⚠️ يرجى اختيار الشعبة أو كتابة اسم شعبة جديدة");
+                return;
+            }
+            if (targetSec === std.section) {
+                showToast("⚠️ الطالب موجود بالفعل في هذه الشعبة");
+                return;
+            }
+            transferStudentToSection(studentId, targetSec);
+        }
+
+        function confirmProfileCustomTransfer(studentId) {
+            const inp = document.getElementById("profile-custom-sec-inp");
+            const targetSec = inp ? inp.value.trim() : "";
+            const std = state.students.find(s => s.id === studentId);
+            if (!std) return;
+            if (!targetSec) {
+                showToast("⚠️ يرجى كتابة اسم الشعبة الجديدة أولاً");
+                return;
+            }
+            if (targetSec === std.section) {
+                showToast("⚠️ الطالب موجود بالفعل في هذه الشعبة");
+                return;
+            }
+            transferStudentToSection(studentId, targetSec);
+        }
+
         function selectPendingTransferSection(secIdx) {
             if (!state.activeModal || state.activeModal.type !== "profile") return;
             const std = state.students.find(s => s.id === state.activeModal.studentId);
@@ -4579,11 +4730,23 @@
                 return;
             }
 
+            // Auto-add the destination section to the student's stage structure if it does not exist yet
+            const matchedDept = (state.settings.structure || []).find(d => d.name === std.dept);
+            const matchedStage = matchedDept && (matchedDept.stages || []).find(st => st.name === std.stage);
+            if (matchedStage) {
+                if (!Array.isArray(matchedStage.sections)) matchedStage.sections = [];
+                if (!matchedStage.sections.includes(cleanTarget)) {
+                    matchedStage.sections.push(cleanTarget);
+                }
+            }
+
             const oldSec = std.section;
             // Keeping std.id untouched preserves 100% of grades, qarar, attendance, tags, dated notes, and missing homework
             std.section = cleanTarget;
             if (state.activeModal && state.activeModal.type === "profile") {
                 state.activeModal.pendingTransferSection = "";
+            } else if (state.activeModal && state.activeModal.type === "transfer_section") {
+                state.activeModal = null;
             }
             saveDatabase();
             renderApp();
@@ -5778,7 +5941,7 @@
         async function forceRefreshOfflineCache(showNotification = false) {
             if (!("caches" in window)) return;
             try {
-                const cache = await caches.open("bousalat-alustadh-v4.4-offline-v5");
+                const cache = await caches.open("bousalat-alustadh-v4.5-offline-v7");
                 // 1. Self-cache current running document under all possible entry URLs so offline launch never misses
                 const fullHtml = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
                 const htmlHeaders = { "Content-Type": "text/html; charset=utf-8" };

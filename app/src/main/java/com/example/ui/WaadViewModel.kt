@@ -677,11 +677,33 @@ class WaadViewModel(
         val updated = existing.copy(section = cleanTarget)
         val currentTags = state.studentTags[existing.id] ?: emptyList()
 
+        // Ensure target section exists in the student's stage structure so it appears in section filters
+        var updatedSettings = state.settings
+        val struct = state.settings.structure.toMutableList()
+        val deptIdx = struct.indexOfFirst { it.name == existing.deptName }
+        if (deptIdx >= 0) {
+            val dept = struct[deptIdx]
+            val stages = dept.stages.toMutableList()
+            val stageIdx = stages.indexOfFirst { it.name == existing.stageName }
+            if (stageIdx >= 0) {
+                val stg = stages[stageIdx]
+                if (!stg.sections.contains(cleanTarget)) {
+                    stages[stageIdx] = stg.copy(sections = stg.sections + cleanTarget)
+                    struct[deptIdx] = dept.copy(stages = stages)
+                    updatedSettings = state.settings.copy(structure = struct)
+                }
+            }
+        }
+
         viewModelScope.launch {
             // Preserves exact student.id so all grades, decision marks, attendance, tags, and missing homework move automatically
+            if (updatedSettings != state.settings) {
+                repository.saveSettings(updatedSettings)
+            }
             repository.saveStudent(updated, currentTags)
             _uiState.update {
                 it.copy(
+                    settings = updatedSettings,
                     profileStudent = if (it.profileStudent?.id == updated.id) updated else it.profileStudent
                 )
             }

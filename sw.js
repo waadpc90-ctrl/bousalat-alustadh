@@ -1,4 +1,4 @@
-const CACHE_NAME = "bousalat-alustadh-v4.4-offline-v5";
+const CACHE_NAME = "bousalat-alustadh-v4.5-offline-v7";
 
 const CORE_ASSETS = [
   "./",

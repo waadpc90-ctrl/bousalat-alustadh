@@ -545,140 +545,170 @@ fun StudentProfileModal(
                         )
                     }
 
-                    // Transfer Student to Another Section (Preserves 100% of Grades, Attendance, Tags & Homework)
-                    if (availableSections.size > 1) {
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(16.dp),
-                            color = subBoxBg,
-                            border = BorderStroke(1.dp, Indigo500.copy(alpha = 0.28f))
+                    // Transfer Student to Another Section (Always visible; preserves 100% of Grades, Attendance, Tags & Homework)
+                    var customProfileTransferSec by remember(student.id, student.section) { mutableStateOf("") }
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        color = subBoxBg,
+                        border = BorderStroke(1.dp, Color(0xFF0284C7).copy(alpha = 0.35f))
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Column(
-                                modifier = Modifier.padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.SwapHoriz,
-                                            contentDescription = "نقل الطالب إلى شعبة أخرى",
-                                            tint = Indigo500,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                        Text(
-                                            text = "نقل الطالب إلى شعبة أخرى (بكامل سجلاته)",
-                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Black),
-                                            color = if (state.darkMode) Color.White else Slate900
-                                        )
-                                    }
+                                    Icon(
+                                        imageVector = Icons.Default.SwapHoriz,
+                                        contentDescription = "نقل الطالب إلى شعبة أخرى",
+                                        tint = Color(0xFF0284C7),
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Text(
+                                        text = "نقل الطالب إلى شعبة أخرى (بكامل سجلاته)",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Black),
+                                        color = if (state.darkMode) Color.White else Slate900
+                                    )
                                 }
+                            }
 
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    availableSections.forEach { sec ->
-                                        val isCurrent = sec == student.section
-                                        val isPending = sec == pendingTransferSection
-                                        Box(
-                                            modifier = Modifier
-                                                .testTag("transfer_section_chip_$sec")
-                                                .clip(RoundedCornerShape(10.dp))
-                                                .background(
-                                                    when {
-                                                        isCurrent -> Indigo600
-                                                        isPending -> Amber500
-                                                        else -> if (state.darkMode) Slate800 else Color.White
-                                                    }
-                                                )
-                                                .border(
-                                                    1.dp,
-                                                    when {
-                                                        isCurrent -> Indigo500
-                                                        isPending -> Amber600
-                                                        else -> borderCol
-                                                    },
-                                                    RoundedCornerShape(10.dp)
-                                                )
-                                                .clickable(enabled = !isCurrent) {
-                                                    pendingTransferSection = if (isPending) null else sec
-                                                }
-                                                .padding(horizontal = 12.dp, vertical = 7.dp)
-                                        ) {
-                                            Text(
-                                                text = if (isCurrent) "شعبة ($sec) • الحالية" else "شعبة ($sec)",
-                                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Black),
-                                                color = when {
-                                                    isCurrent || isPending -> Color.White
-                                                    else -> if (state.darkMode) Slate300 else Slate700
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                availableSections.forEach { sec ->
+                                    val isCurrent = sec == student.section
+                                    val isPending = sec == pendingTransferSection
+                                    Box(
+                                        modifier = Modifier
+                                            .testTag("transfer_section_chip_$sec")
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(
+                                                when {
+                                                    isCurrent -> Indigo600
+                                                    isPending -> Amber500
+                                                    else -> if (state.darkMode) Slate800 else Color.White
                                                 }
                                             )
-                                        }
-                                    }
-                                }
-
-                                pendingTransferSection?.let { targetSec ->
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(Amber500.copy(alpha = 0.12f))
-                                            .border(1.dp, Amber500.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
-                                            .padding(10.dp),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                            .border(
+                                                1.dp,
+                                                when {
+                                                    isCurrent -> Indigo500
+                                                    isPending -> Amber600
+                                                    else -> borderCol
+                                                },
+                                                RoundedCornerShape(10.dp)
+                                            )
+                                            .clickable(enabled = !isCurrent) {
+                                                customProfileTransferSec = ""
+                                                pendingTransferSection = if (isPending) null else sec
+                                            }
+                                            .padding(horizontal = 12.dp, vertical = 7.dp)
                                     ) {
                                         Text(
-                                            text = "سيتم نقل (${student.name}) من شعبة (${student.section}) إلى شعبة ($targetSec) مع الاحتفاظ بجميع الدرجات، القرار، الغيابات، والواجبات.",
-                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                            color = if (state.darkMode) Amber400 else Slate800
+                                            text = if (isCurrent) "شعبة ($sec) • الحالية" else "شعبة ($sec)",
+                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Black),
+                                            color = when {
+                                                isCurrent || isPending -> Color.White
+                                                else -> if (state.darkMode) Slate300 else Slate700
+                                            }
                                         )
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    }
+                                }
+                            }
+
+                            if (availableSections.size <= 1) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    OutlinedTextField(
+                                        value = customProfileTransferSec,
+                                        onValueChange = {
+                                            customProfileTransferSec = it
+                                            pendingTransferSection = it.trim().takeIf { s -> s.isNotBlank() && s != student.section }
+                                        },
+                                        placeholder = { Text("اكتب الشعبة الجديدة (مثل: ب)", fontSize = 11.sp) },
+                                        singleLine = true,
+                                        shape = RoundedCornerShape(10.dp),
+                                        modifier = Modifier.weight(1f),
+                                        colors = OutlinedTextFieldDefaults.colors(
+                                            focusedBorderColor = Color(0xFF0284C7),
+                                            unfocusedBorderColor = borderCol,
+                                            focusedTextColor = if (state.darkMode) Color.White else Slate900,
+                                            unfocusedTextColor = if (state.darkMode) Color.White else Slate900
+                                        )
+                                    )
+                                }
+                            }
+
+                            pendingTransferSection?.let { targetSec ->
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(Amber500.copy(alpha = 0.12f))
+                                        .border(1.dp, Amber500.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                                        .padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = "سيتم نقل (${student.name}) من شعبة (${student.section}) إلى شعبة ($targetSec) مع الاحتفاظ بجميع الدرجات، القرار، الغيابات، والواجبات.",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = if (state.darkMode) Amber400 else Slate800
+                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Button(
+                                            onClick = {
+                                                onTransferSection(student.id, targetSec)
+                                                pendingTransferSection = null
+                                                customProfileTransferSec = ""
+                                            },
+                                            shape = RoundedCornerShape(10.dp),
+                                            colors = ButtonDefaults.buttonColors(containerColor = Emerald600),
+                                            modifier = Modifier
+                                                .weight(1.3f)
+                                                .height(40.dp)
+                                                .testTag("confirm_transfer_section_button")
                                         ) {
-                                            Button(
-                                                onClick = {
-                                                    onTransferSection(student.id, targetSec)
-                                                    pendingTransferSection = null
-                                                },
-                                                shape = RoundedCornerShape(10.dp),
-                                                colors = ButtonDefaults.buttonColors(containerColor = Emerald600),
-                                                modifier = Modifier
-                                                    .weight(1.3f)
-                                                    .height(40.dp)
-                                                    .testTag("confirm_transfer_section_button")
-                                            ) {
-                                                Text(
-                                                    text = "تأكيد النقل إلى ($targetSec) ✅",
-                                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Black),
-                                                    color = Color.White,
-                                                    maxLines = 1
-                                                )
-                                            }
-                                            Button(
-                                                onClick = { pendingTransferSection = null },
-                                                shape = RoundedCornerShape(10.dp),
-                                                colors = ButtonDefaults.buttonColors(
-                                                    containerColor = if (state.darkMode) Slate700 else Slate200
-                                                ),
-                                                modifier = Modifier
-                                                    .weight(0.7f)
-                                                    .height(40.dp)
-                                                    .testTag("cancel_transfer_section_button")
-                                            ) {
-                                                Text(
-                                                    text = "إلغاء",
-                                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Black),
-                                                    color = if (state.darkMode) Color.White else Slate700
-                                                )
-                                            }
+                                            Text(
+                                                text = "تأكيد النقل إلى ($targetSec) ✅",
+                                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Black),
+                                                color = Color.White,
+                                                maxLines = 1
+                                            )
+                                        }
+                                        Button(
+                                            onClick = {
+                                                pendingTransferSection = null
+                                                customProfileTransferSec = ""
+                                            },
+                                            shape = RoundedCornerShape(10.dp),
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = if (state.darkMode) Slate700 else Slate200
+                                            ),
+                                            modifier = Modifier
+                                                .weight(0.7f)
+                                                .height(40.dp)
+                                                .testTag("cancel_transfer_section_button")
+                                        ) {
+                                            Text(
+                                                text = "إلغاء",
+                                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Black),
+                                                color = if (state.darkMode) Color.White else Slate700
+                                            )
                                         }
                                     }
                                 }

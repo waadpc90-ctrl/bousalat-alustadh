@@ -8,6 +8,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -31,6 +33,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.GroupAdd
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -89,6 +92,7 @@ import com.example.ui.theme.Slate700
 import com.example.ui.theme.Slate800
 import com.example.ui.theme.Slate900
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun StudentsListScreen(
     state: WaadUiState,
@@ -111,7 +115,8 @@ fun StudentsListScreen(
     onDeleteStudentsBulk: (List<String>) -> Unit = {},
     onSaveSectionNote: (String, String, String, String, String, String) -> Unit = { _, _, _, _, _, _ -> },
     onUpdateMissingHomework: (Student, String, Int, Boolean) -> Unit = { _, _, _, _ -> },
-    onDeductDailyForMissingHomework: (Student, String, String, Int) -> Unit = { _, _, _, _ -> }
+    onDeductDailyForMissingHomework: (Student, String, String, Int) -> Unit = { _, _, _, _ -> },
+    onTransferStudentSection: (String, String) -> Unit = { _, _ -> }
 ) {
     val cardBg = if (state.darkMode) Slate800 else Color.White
     val cardBorder = if (state.darkMode) Slate700 else Slate200
@@ -128,6 +133,7 @@ fun StudentsListScreen(
 
     var isEditingSectionNote by remember { mutableStateOf(false) }
     var homeworkTargetStudent by remember { mutableStateOf<Student?>(null) }
+    var transferTargetStudent by remember { mutableStateOf<Student?>(null) }
 
     // Multi-selection state for bulk student deletion
     var isSelectionMode by remember { mutableStateOf(false) }
@@ -764,10 +770,11 @@ fun StudentsListScreen(
                                             modifier = Modifier
                                                 .clip(RoundedCornerShape(6.dp))
                                                 .background(if (state.darkMode) Slate700 else Indigo500.copy(alpha = 0.1f))
+                                                .clickable { transferTargetStudent = student }
                                                 .padding(horizontal = 6.dp, vertical = 1.dp)
                                         ) {
                                             Text(
-                                                text = "شعبة ${student.section}",
+                                                text = "شعبة ${student.section} ⇄",
                                                 style = MaterialTheme.typography.labelSmall.copy(
                                                     fontSize = 9.5.sp,
                                                     fontWeight = FontWeight.Black
@@ -824,8 +831,15 @@ fun StudentsListScreen(
 
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
+                                StudentActionIcon(
+                                    icon = Icons.Default.SwapHoriz,
+                                    tint = Color(0xFF0284C7),
+                                    bgColor = Color(0xFF0284C7).copy(alpha = 0.15f),
+                                    contentDescription = "نقل الطالب إلى شعبة أخرى",
+                                    onClick = { transferTargetStudent = student }
+                                )
                                 StudentActionIcon(
                                     icon = Icons.AutoMirrored.Filled.MenuBook,
                                     tint = if (missingHwCount > 0) Color.White else Purple600,
@@ -862,6 +876,224 @@ fun StudentsListScreen(
                                     contentDescription = "حذف الطالب",
                                     onClick = { onDeleteStudent(student.id) }
                                 )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Dedicated Transfer Student Section Dialog (Accessible directly from every Student Card)
+    transferTargetStudent?.let { stdToTransfer ->
+        val matchedStageSecs = remember(state.settings.structure, stdToTransfer.deptName, stdToTransfer.stageName, state.stageSections) {
+            val matchedStage = state.settings.structure
+                .firstOrNull { it.name == stdToTransfer.deptName }
+                ?.stages
+                ?.firstOrNull { it.name == stdToTransfer.stageName }
+            (matchedStage?.sections?.takeIf { it.isNotEmpty() } ?: state.stageSections).distinct()
+        }
+        var selectedTargetSec by remember(stdToTransfer.id) {
+            mutableStateOf(matchedStageSecs.firstOrNull { it != stdToTransfer.section } ?: "")
+        }
+        var customNewSection by remember(stdToTransfer.id) { mutableStateOf("") }
+
+        Dialog(
+            onDismissRequest = { transferTargetStudent = null },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth(0.92f)
+                    .testTag("transfer_student_dialog"),
+                shape = RoundedCornerShape(26.dp),
+                color = if (state.darkMode) Slate800 else Color.White,
+                shadowElevation = 14.dp
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(8.dp)
+                            .background(Color(0xFF0284C7))
+                    )
+                    Column(
+                        modifier = Modifier.padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(Color(0xFF0284C7).copy(alpha = 0.16f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.SwapHoriz,
+                                        contentDescription = null,
+                                        tint = Color(0xFF0284C7),
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
+                                Column {
+                                    Text(
+                                        text = "نقل الطالب إلى شعبة أخرى",
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black),
+                                        color = if (state.darkMode) Color.White else Slate900
+                                    )
+                                    Text(
+                                        text = "${stdToTransfer.name} • الحالية: شعبة (${stdToTransfer.section})",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = Color(0xFF0284C7)
+                                    )
+                                }
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(Slate400.copy(alpha = 0.15f))
+                                    .clickable { transferTargetStudent = null },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = "إغلاق",
+                                    tint = if (state.darkMode) Color.White else Slate700,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = Emerald500.copy(alpha = 0.12f),
+                            border = BorderStroke(1.dp, Emerald500.copy(alpha = 0.35f))
+                        ) {
+                            Text(
+                                text = "✅ ينتقل الطالب مع جميع درجاته في كل المواد، درجات القرار، الغيابات، الواجبات والوسوم دون فقدان أي سجل.",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = if (state.darkMode) Color(0xFF6EE7B7) else Emerald600,
+                                modifier = Modifier.padding(10.dp)
+                            )
+                        }
+
+                        Text(
+                            text = "اختر الشعبة المستهدفة:",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Black),
+                            color = if (state.darkMode) Slate300 else Slate700
+                        )
+
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            matchedStageSecs.forEach { sec ->
+                                val isCurrent = sec == stdToTransfer.section
+                                val isPicked = customNewSection.isBlank() && selectedTargetSec == sec && !isCurrent
+                                Box(
+                                    modifier = Modifier
+                                        .testTag("dialog_transfer_sec_$sec")
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(
+                                            when {
+                                                isCurrent -> Slate400.copy(alpha = 0.2f)
+                                                isPicked -> Color(0xFF0284C7)
+                                                else -> if (state.darkMode) Slate900 else Slate100
+                                            }
+                                        )
+                                        .border(
+                                            1.5.dp,
+                                            when {
+                                                isCurrent -> Slate400.copy(alpha = 0.35f)
+                                                isPicked -> Color(0xFF0284C7)
+                                                else -> cardBorder
+                                            },
+                                            RoundedCornerShape(12.dp)
+                                        )
+                                        .clickable(enabled = !isCurrent) {
+                                            customNewSection = ""
+                                            selectedTargetSec = sec
+                                        }
+                                        .padding(horizontal = 14.dp, vertical = 9.dp)
+                                ) {
+                                    Text(
+                                        text = if (isCurrent) "شعبة ($sec) • الحالية" else "شعبة ($sec)",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Black),
+                                        color = when {
+                                            isCurrent -> Slate400
+                                            isPicked -> Color.White
+                                            else -> if (state.darkMode) Color.White else Slate900
+                                        }
+                                    )
+                                }
+                            }
+                        }
+
+                        OutlinedTextField(
+                            value = customNewSection,
+                            onValueChange = { customNewSection = it },
+                            label = { Text("أو اكتب اسم شعبة جديدة (مثال: ب، ج، د)", fontSize = 12.sp) },
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("custom_transfer_section_input"),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = Color(0xFF0284C7),
+                                unfocusedBorderColor = cardBorder,
+                                focusedTextColor = if (state.darkMode) Color.White else Slate900,
+                                unfocusedTextColor = if (state.darkMode) Color.White else Slate900
+                            )
+                        )
+
+                        val finalDestinationSec = customNewSection.trim().ifBlank { selectedTargetSec }
+                        val canConfirm = finalDestinationSec.isNotBlank() && finalDestinationSec != stdToTransfer.section
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Button(
+                                onClick = {
+                                    if (canConfirm) {
+                                        onTransferStudentSection(stdToTransfer.id, finalDestinationSec)
+                                        transferTargetStudent = null
+                                    }
+                                },
+                                enabled = canConfirm,
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Emerald600),
+                                modifier = Modifier
+                                    .weight(1.4f)
+                                    .height(46.dp)
+                                    .testTag("confirm_dialog_transfer_button")
+                            ) {
+                                Text(
+                                    text = if (canConfirm) "تأكيد النقل إلى ($finalDestinationSec) ✅" else "اختر الشعبة الجديدة",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Black),
+                                    color = Color.White,
+                                    maxLines = 1
+                                )
+                            }
+                            Button(
+                                onClick = { transferTargetStudent = null },
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Slate700),
+                                modifier = Modifier
+                                    .weight(0.75f)
+                                    .height(46.dp)
+                            ) {
+                                Text("إلغاء", color = Color.White, fontWeight = FontWeight.Bold)
                             }
                         }
                     }

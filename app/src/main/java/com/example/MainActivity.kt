@@ -652,7 +652,8 @@ fun WaadSmartApp(
                                         onDeleteStudentsBulk = vm::deleteStudentsBulk,
                                         onSaveSectionNote = vm::saveSectionCurriculumNote,
                                         onUpdateMissingHomework = vm::updateStudentMissingHomework,
-                                        onDeductDailyForMissingHomework = vm::deductDailyGradeForMissingHomework
+                                        onDeductDailyForMissingHomework = vm::deductDailyGradeForMissingHomework,
+                                        onTransferStudentSection = vm::transferStudentToSection
                                     )
                                 }
 
