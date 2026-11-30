@@ -608,6 +608,7 @@ class WaadViewModel(
                 } else if (state.attendance["${updated.id}_${state.attendanceDate}"] == "intisab") {
                     repository.saveAttendance("${updated.id}_${state.attendanceDate}", "present")
                 }
+                val oldSection = existingEditing?.section
                 _uiState.update {
                     it.copy(
                         formId = null,
@@ -615,10 +616,15 @@ class WaadViewModel(
                         formSection = state.stageSections.firstOrNull() ?: "أ",
                         formPhone = "",
                         formIsIntisab = false,
+                        profileStudent = if (it.profileStudent?.id == updated.id) updated else it.profileStudent,
                         view = "list"
                     )
                 }
-                showToast("تم تحديث بيانات الطالب بنجاح ✅")
+                if (oldSection != null && oldSection != sec) {
+                    showToast("🔄 تم نقل (${updated.name}) من شعبة ($oldSection) إلى شعبة ($sec) مع كافة سجلاته ✅")
+                } else {
+                    showToast("تم تحديث بيانات الطالب بنجاح ✅")
+                }
             } else {
                 val newStd = Student(
                     id = "${System.currentTimeMillis()}_${Random.nextInt(1000, 9999)}",
@@ -644,6 +650,42 @@ class WaadViewModel(
                 val intisabSuffix = if (state.formIsIntisab) " (طالب انتساب 🏠)" else ""
                 showToast("تمت إضافة الطالب ($cleanName)$intisabSuffix بنجاح ✅")
             }
+        }
+    }
+
+    fun transferStudentToSection(studentId: String, targetSection: String) {
+        val cleanTarget = targetSection.trim()
+        if (cleanTarget.isEmpty()) return
+        val state = _uiState.value
+        val existing = state.students.find { it.id == studentId } ?: return
+        val oldSection = existing.section
+        if (oldSection == cleanTarget) return
+
+        val normalizedName = WaadCalculator.normalizeStudentNameForDedup(existing.name)
+        val duplicateInTarget = state.students.firstOrNull { std ->
+            std.id != existing.id &&
+                std.deptName == existing.deptName &&
+                std.stageName == existing.stageName &&
+                std.section == cleanTarget &&
+                WaadCalculator.normalizeStudentNameForDedup(std.name) == normalizedName
+        }
+        if (duplicateInTarget != null) {
+            showToast("⚠️ يوجد طالب بنفس الاسم (${existing.name}) في شعبة ($cleanTarget) مسبقاً")
+            return
+        }
+
+        val updated = existing.copy(section = cleanTarget)
+        val currentTags = state.studentTags[existing.id] ?: emptyList()
+
+        viewModelScope.launch {
+            // Preserves exact student.id so all grades, decision marks, attendance, tags, and missing homework move automatically
+            repository.saveStudent(updated, currentTags)
+            _uiState.update {
+                it.copy(
+                    profileStudent = if (it.profileStudent?.id == updated.id) updated else it.profileStudent
+                )
+            }
+            showToast("🔄 تم نقل (${updated.name}) من شعبة ($oldSection) إلى شعبة ($cleanTarget) مع كافة درجاته وسجلاته ✅")
         }
     }
 

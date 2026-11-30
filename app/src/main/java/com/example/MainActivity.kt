@@ -819,6 +819,7 @@ fun WaadSmartApp(
                 onToggleTag = vm::toggleStudentTag,
                 onApplyQarar = { stdId, sub -> vm.handleApplyQarar(stdId, sub, 5) },
                 onUpdateMissingHomework = vm::updateStudentMissingHomework,
+                onTransferSection = vm::transferStudentToSection,
                 onOpenBonus = vm::openBonusModal,
                 onOpenFullReportShare = { vm.openShareModal(it, "all") },
                 onDismiss = { vm.setProfileStudent(null) }

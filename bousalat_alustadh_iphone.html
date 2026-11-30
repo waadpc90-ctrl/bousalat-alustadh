@@ -3727,6 +3727,40 @@
                 const totalQararUsed = getStudentTotalQararUsed(std.id);
                 const qararRemaining = Math.max(0, 5 - totalQararUsed);
 
+                const matchedDept = (state.settings.structure || []).find(d => d.name === std.dept);
+                const matchedStage = matchedDept && (matchedDept.stages || []).find(st => st.name === std.stage);
+                const availableSections = Array.from(new Set((matchedStage && matchedStage.sections && matchedStage.sections.length ? matchedStage.sections : (curStage.sections || ["أ"]))));
+                const pendingTransferSec = (m.pendingTransferSection && m.pendingTransferSection !== std.section && availableSections.includes(m.pendingTransferSection))
+                    ? m.pendingTransferSection
+                    : "";
+
+                const transferSectionHtml = availableSections.length > 1 ? `
+                    <div style="border-radius:16px;background:var(--bg-sub);border:1px solid rgba(99,102,241,0.32);padding:10px;display:flex;flex-direction:column;gap:8px;">
+                        <div style="font-size:11px;font-weight:900;color:var(--indigo-500);">🔄 نقل الطالب إلى شعبة أخرى (بكامل درجاته وسجلاته):</div>
+                        <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                            ${availableSections.map((secItem, sIdx) => {
+                                const isCur = secItem === std.section;
+                                const isPend = secItem === pendingTransferSec;
+                                const bg = isCur ? '#4F46E5' : (isPend ? '#F59E0B' : 'var(--bg-card)');
+                                const brd = isCur ? '#4F46E5' : (isPend ? '#D97706' : 'var(--border-color)');
+                                const col = (isCur || isPend) ? '#FFF' : 'var(--text-primary)';
+                                return `<button ${isCur ? 'disabled' : `onclick="selectPendingTransferSection(${sIdx})"`} style="border-radius:10px;padding:7px 11px;font-size:11px;font-weight:900;background:${bg};border:1px solid ${brd};color:${col};opacity:${isCur ? '1' : '0.95'};">${isCur ? `شعبة (${escapeHtml(secItem)}) • الحالية` : `شعبة (${escapeHtml(secItem)})`}</button>`;
+                            }).join("")}
+                        </div>
+                        ${pendingTransferSec ? `
+                            <div style="border-radius:12px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.45);padding:9px;display:flex;flex-direction:column;gap:7px;">
+                                <div style="font-size:10px;font-weight:800;color:var(--text-primary);line-height:1.5;">
+                                    سيتم نقل (${escapeHtml(std.name)}) من شعبة (${escapeHtml(std.section)}) إلى شعبة (${escapeHtml(pendingTransferSec)}) مع الاحتفاظ بجميع الدرجات، القرار، الغيابات، الواجبات والملاحظات.
+                                </div>
+                                <div style="display:grid;grid-template-columns:1.4fr 0.7fr;gap:6px;">
+                                    <button onclick="confirmTransferStudentSection('${std.id}')" style="height:38px;border-radius:10px;background:#059669;color:#FFF;font-size:11px;font-weight:900;">تأكيد النقل إلى (${escapeHtml(pendingTransferSec)}) ✅</button>
+                                    <button onclick="cancelPendingTransferSection()" style="height:38px;border-radius:10px;background:var(--bg-card);border:1px solid var(--border-color);color:var(--text-secondary);font-size:11px;font-weight:900;">إلغاء</button>
+                                </div>
+                            </div>
+                        ` : ''}
+                    </div>
+                ` : '';
+
                 const behaviorChips = BEHAVIOR_TAGS.map(tag => {
                     const active = tags.includes(tag);
                     return `<button onclick="toggleStudentBehaviorTag('${std.id}', '${escapeHtml(tag)}')" style="border-radius:10px;padding:6px 10px;font-size:10px;font-weight:900;background:${active ? '#4F46E5' : 'var(--bg-sub)'};border:1px solid ${active ? '#4F46E5' : 'var(--border-color)'};color:${active ? '#FFF' : 'var(--text-secondary)'};">${escapeHtml(tag)}</button>`;
@@ -3815,6 +3849,8 @@
                                     <div style="font-size:10px;font-weight:900;color:#6366F1;">${escapeHtml(std.phone || "غير مسجل")}</div>
                                 </div>
                             </div>
+
+                            ${transferSectionHtml}
 
                             <div>
                                 <div style="font-size:11px;font-weight:900;color:var(--text-muted);margin-bottom:6px;">تقييم السلوك والمشاركة الصفية:</div>
@@ -4499,6 +4535,61 @@
             state.formIsIntisab = false;
         }
 
+        function selectPendingTransferSection(secIdx) {
+            if (!state.activeModal || state.activeModal.type !== "profile") return;
+            const std = state.students.find(s => s.id === state.activeModal.studentId);
+            if (!std) return;
+            const matchedDept = (state.settings.structure || []).find(d => d.name === std.dept);
+            const matchedStage = matchedDept && (matchedDept.stages || []).find(st => st.name === std.stage);
+            const secs = Array.from(new Set((matchedStage && matchedStage.sections && matchedStage.sections.length ? matchedStage.sections : (getCurrentStage().sections || ["أ"]))));
+            const targetSec = secs[secIdx];
+            if (!targetSec || targetSec === std.section) return;
+            state.activeModal.pendingTransferSection = state.activeModal.pendingTransferSection === targetSec ? "" : targetSec;
+            renderApp();
+        }
+
+        function cancelPendingTransferSection() {
+            if (!state.activeModal || state.activeModal.type !== "profile") return;
+            state.activeModal.pendingTransferSection = "";
+            renderApp();
+        }
+
+        function confirmTransferStudentSection(studentId) {
+            if (!state.activeModal || state.activeModal.type !== "profile") return;
+            const targetSec = (state.activeModal.pendingTransferSection || "").trim();
+            if (!targetSec) return;
+            transferStudentToSection(studentId, targetSec);
+        }
+
+        function transferStudentToSection(studentId, targetSec) {
+            const cleanTarget = String(targetSec || "").trim();
+            const std = state.students.find(s => s.id === studentId);
+            if (!std || !cleanTarget || std.section === cleanTarget) return;
+
+            const normName = (std.name || "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/\s+/g, " ").trim();
+            const duplicate = state.students.find(other =>
+                other.id !== std.id &&
+                other.dept === std.dept &&
+                other.stage === std.stage &&
+                other.section === cleanTarget &&
+                (other.name || "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/\s+/g, " ").trim() === normName
+            );
+            if (duplicate) {
+                showToast(`⚠️ يوجد طالب بنفس الاسم (${std.name}) في شعبة (${cleanTarget}) مسبقاً`);
+                return;
+            }
+
+            const oldSec = std.section;
+            // Keeping std.id untouched preserves 100% of grades, qarar, attendance, tags, dated notes, and missing homework
+            std.section = cleanTarget;
+            if (state.activeModal && state.activeModal.type === "profile") {
+                state.activeModal.pendingTransferSection = "";
+            }
+            saveDatabase();
+            renderApp();
+            showToast(`🔄 تم نقل (${std.name}) من شعبة (${oldSec}) إلى شعبة (${cleanTarget}) مع كافة درجاته وسجلاته ✅`);
+        }
+
         function saveSingleStudentForm() {
             const name = (state.formName || "").trim();
             if (!name) {
@@ -4513,12 +4604,29 @@
             if (state.formId) {
                 const std = state.students.find(s => s.id === state.formId);
                 if (std) {
+                    const normNew = name.replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/\s+/g, " ").trim();
+                    const duplicate = state.students.find(other =>
+                        other.id !== std.id &&
+                        other.dept === std.dept &&
+                        other.stage === std.stage &&
+                        other.section === sec &&
+                        other.name.replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/\s+/g, " ").trim() === normNew
+                    );
+                    if (duplicate) {
+                        showToast(`⚠️ الطالب (${name}) مسجل مسبقاً في شعبة (${sec})`);
+                        return;
+                    }
+                    const oldSec = std.section;
                     std.name = name;
                     std.section = sec;
                     std.phone = phone;
+                    setStudentIntisabFlag(state.formId, state.formIsIntisab);
+                    if (oldSec !== sec) {
+                        showToast(`🔄 تم نقل (${std.name}) من شعبة (${oldSec}) إلى شعبة (${sec}) مع كافة سجلاته ✅`);
+                    } else {
+                        showToast("✅ تم حفظ تعديلات الطالب بنجاح");
+                    }
                 }
-                setStudentIntisabFlag(state.formId, state.formIsIntisab);
-                showToast("✅ تم حفظ تعديلات الطالب بنجاح");
                 cancelEditStudent();
                 saveDatabase();
                 switchView("list");
@@ -5670,7 +5778,7 @@
         async function forceRefreshOfflineCache(showNotification = false) {
             if (!("caches" in window)) return;
             try {
-                const cache = await caches.open("bousalat-alustadh-v4.4-offline-v4");
+                const cache = await caches.open("bousalat-alustadh-v4.4-offline-v5");
                 // 1. Self-cache current running document under all possible entry URLs so offline launch never misses
                 const fullHtml = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
                 const htmlHeaders = { "Content-Type": "text/html; charset=utf-8" };
