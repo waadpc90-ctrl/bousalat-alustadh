@@ -109,21 +109,22 @@ self.addEventListener("fetch", (event) => {
   if (isNavigation) {
     event.respondWith(
       caches.open(CACHE_NAME).then(async (cache) => {
-        // 1. Check cache first for instant offline startup on iPhone
+        // 1. Check cache so offline fallback is always guaranteed
         const cachedPage =
           (await cache.match(req, { ignoreSearch: true })) ||
           (await getOfflineAppShell(cache));
 
-        // 2. Refresh cache in background when internet is available (with 3.5s timeout)
+        // 2. Try network with reload cache-mode (2.5s timeout) so online PWA openings immediately display the latest version
         const networkUpdate = new Promise((resolve, reject) => {
-          const timer = setTimeout(() => reject(new Error("timeout")), 3500);
-          fetch(req)
+          const timer = setTimeout(() => reject(new Error("timeout")), 2500);
+          fetch(new Request(req.url, { cache: "reload" }))
             .then((res) => {
               clearTimeout(timer);
               if (res && res.ok) {
                 cache.put(req, res.clone());
                 cache.put("./index.html", res.clone());
                 cache.put("./", res.clone());
+                cache.put("./bousalat_alustadh_iphone.html", res.clone());
                 resolve(res);
               } else {
                 reject(new Error("bad_status"));
@@ -135,17 +136,17 @@ self.addEventListener("fetch", (event) => {
             });
         });
 
-        if (cachedPage) {
-          // Update in background without blocking offline startup
-          networkUpdate.catch(() => {});
+        // If device is explicitly offline, return cached page immediately (0ms)
+        if (typeof navigator !== "undefined" && navigator.onLine === false && cachedPage) {
           return cachedPage;
         }
 
-        // First visit ever: wait for network, fallback to cached shell
+        // Otherwise try fresh network response first so updates appear on the first open,
+        // falling back to cachedPage if offline or slow
         try {
           return await networkUpdate;
         } catch (err) {
-          return (await getOfflineAppShell(cache)) || Response.error();
+          return cachedPage || (await getOfflineAppShell(cache)) || Response.error();
         }
       })
     );
@@ -170,8 +171,12 @@ self.addEventListener("fetch", (event) => {
   );
 });
 
-// 4. Listen for manual cache-warmup message from the page
+// 4. Listen for manual cache-warmup or force-skip-waiting message from the page
 self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "SKIP_WAITING") {
+    self.skipWaiting();
+    return;
+  }
   if (event.data && event.data.type === "WARMUP_OFFLINE_CACHE") {
     caches.open(CACHE_NAME).then(async (cache) => {
       for (const url of CORE_ASSETS) {

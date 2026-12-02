@@ -1052,14 +1052,27 @@ class WaadRepository(
         val raw = prefs.getString("WAAD_DRIVE_UPDATE_CONFIG_V1", null) ?: return DriveUpdateConfig()
         return try {
             val obj = JSONObject(raw)
+            val savedVerName = obj.optString("targetVersionName", GoogleDriveUpdateManager.CURRENT_APP_VERSION_NAME)
+                .ifBlank { GoogleDriveUpdateManager.CURRENT_APP_VERSION_NAME }
+            val savedVerCode = obj.optInt("targetVersionCode", GoogleDriveUpdateManager.CURRENT_APP_VERSION_CODE)
+            val effectiveVerName = if (GoogleDriveUpdateManager.compareVersionNames(
+                    savedVerName,
+                    GoogleDriveUpdateManager.CURRENT_APP_VERSION_NAME
+                ) < 0
+            ) {
+                GoogleDriveUpdateManager.CURRENT_APP_VERSION_NAME
+            } else {
+                savedVerName
+            }
+            val effectiveVerCode = maxOf(savedVerCode, GoogleDriveUpdateManager.CURRENT_APP_VERSION_CODE)
+
             DriveUpdateConfig(
                 driveUrl = obj.optString("driveUrl", ""),
-                targetVersionName = obj.optString("targetVersionName", GoogleDriveUpdateManager.CURRENT_APP_VERSION_NAME)
-                    .ifBlank { GoogleDriveUpdateManager.CURRENT_APP_VERSION_NAME },
-                targetVersionCode = obj.optInt("targetVersionCode", GoogleDriveUpdateManager.CURRENT_APP_VERSION_CODE),
+                targetVersionName = effectiveVerName,
+                targetVersionCode = effectiveVerCode,
                 releaseNotes = obj.optString(
                     "releaseNotes",
-                    "تحديث جديد لتطبيق بوصلة الأستاذ يتضمن أحدث الميزات والتحسينات في سجل الدرجات والحضور والغياب."
+                    "تحديث v4.5: إضافة ميزة نقل الطالب بين الشعب مع كافة درجاته وسجلاته، مع تحسينات شاملة للأداء والأمان."
                 ),
                 showPromptOnStartup = obj.optBoolean("showPromptOnStartup", false),
                 isMandatory = obj.optBoolean("isMandatory", false),

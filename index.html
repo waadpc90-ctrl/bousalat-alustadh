@@ -2928,6 +2928,9 @@
                                 <span style="border-radius:8px;background:rgba(16,185,129,0.18);border:1px solid rgba(16,185,129,0.55);color:#6EE7B7;padding:2px 8px;font-size:11px;font-weight:900;">
                                     الإصدار الحالي: v${APP_VERSION_NAME} (${APP_VERSION_CODE})
                                 </span>
+                                <span onclick="forceUpdateAppFromNetwork()" style="cursor:pointer;border-radius:8px;background:rgba(245,158,11,0.22);border:1px solid rgba(251,191,36,0.65);color:#FDE68A;padding:2px 9px;font-size:10px;font-weight:900;">
+                                    🔄 تحديث التطبيق الآن
+                                </span>
                                 <span onclick="forceRefreshOfflineCache(true)" style="cursor:pointer;border-radius:8px;background:rgba(56,189,248,0.18);border:1px solid rgba(56,189,248,0.55);color:#7DD3FC;padding:2px 8px;font-size:10px;font-weight:900;">
                                     ${navigator.onLine === false ? '📴 وضع أوفلاين (يعمل بدون نت ✓)' : '⚡ جاهز للعمل أوفلاين 100% ✓'}
                                 </span>
@@ -5916,7 +5919,11 @@
             forceRefreshOfflineCache(false);
 
             if ("serviceWorker" in navigator) {
-                navigator.serviceWorker.register("./sw.js", { scope: "./" }).then((reg) => {
+                navigator.serviceWorker.register("./sw.js?v=" + APP_VERSION_CODE, { scope: "./", updateViaCache: "none" }).then((reg) => {
+                    reg.update().catch(() => {});
+                    if (reg.waiting) {
+                        reg.waiting.postMessage({ type: "SKIP_WAITING" });
+                    }
                     if (reg.active) {
                         reg.active.postMessage({ type: "WARMUP_OFFLINE_CACHE" });
                     }
@@ -5924,8 +5931,8 @@
                         const newWorker = reg.installing;
                         if (newWorker) {
                             newWorker.addEventListener("statechange", () => {
-                                if (newWorker.state === "activated") {
-                                    forceRefreshOfflineCache(false);
+                                if (newWorker.state === "installed" && navigator.serviceWorker.controller) {
+                                    newWorker.postMessage({ type: "SKIP_WAITING" });
                                 }
                             });
                         }
@@ -5938,17 +5945,50 @@
             }
         });
 
+        async function forceUpdateAppFromNetwork() {
+            if (navigator.onLine === false) {
+                showToast("⚠️ يرجى الاتصال بالإنترنت أولاً لتحديث نسخة التطبيق");
+                return;
+            }
+            showToast("⏳ جاري جلب أحدث نسخة من التطبيق وتحديث الذاكرة...");
+            try {
+                if ("caches" in window) {
+                    const keys = await caches.keys();
+                    await Promise.all(keys.map(k => caches.delete(k)));
+                }
+                if ("serviceWorker" in navigator) {
+                    const regs = await navigator.serviceWorker.getRegistrations();
+                    for (const r of regs) {
+                        await r.unregister();
+                    }
+                }
+            } catch (_) {}
+            const baseUrl = window.location.href.split("?")[0].split("#")[0];
+            window.location.replace(baseUrl + "?v=" + Date.now());
+        }
+
         async function forceRefreshOfflineCache(showNotification = false) {
             if (!("caches" in window)) return;
             try {
                 const cache = await caches.open("bousalat-alustadh-v4.5-offline-v7");
-                // 1. Self-cache current running document under all possible entry URLs so offline launch never misses
-                const fullHtml = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
                 const htmlHeaders = { "Content-Type": "text/html; charset=utf-8" };
-                await cache.put(window.location.href, new Response(fullHtml, { status: 200, headers: htmlHeaders }));
-                await cache.put("./", new Response(fullHtml, { status: 200, headers: htmlHeaders }));
-                await cache.put("./index.html", new Response(fullHtml, { status: 200, headers: htmlHeaders }));
-                await cache.put("./bousalat_alustadh_iphone.html", new Response(fullHtml, { status: 200, headers: htmlHeaders }));
+                let freshHtml = null;
+
+                // When online, fetch the fresh HTML file from the server first rather than re-caching an old DOM snapshot
+                if (navigator.onLine !== false) {
+                    try {
+                        const freshRes = await fetch("./index.html?ts=" + Date.now(), { cache: "no-store" });
+                        if (freshRes && freshRes.ok) {
+                            freshHtml = await freshRes.text();
+                        }
+                    } catch (_) {}
+                }
+
+                const htmlToStore = freshHtml || ("<!DOCTYPE html>\n" + document.documentElement.outerHTML);
+                await cache.put(window.location.href, new Response(htmlToStore, { status: 200, headers: htmlHeaders }));
+                await cache.put("./", new Response(htmlToStore, { status: 200, headers: htmlHeaders }));
+                await cache.put("./index.html", new Response(htmlToStore, { status: 200, headers: htmlHeaders }));
+                await cache.put("./bousalat_alustadh_iphone.html", new Response(htmlToStore, { status: 200, headers: htmlHeaders }));
 
                 // 2. Cache icons and manifest if online
                 if (navigator.onLine !== false) {
@@ -5961,7 +6001,7 @@
                     }
                 }
                 if (showNotification) {
-                    showToast("✅ تم تثبيت وتأمين النسخة للعمل بدون إنترنت 100%");
+                    showToast("✅ تم تحديث وتثبيت أحدث نسخة للعمل بدون إنترنت 100%");
                 }
             } catch (e) {
                 console.warn("Offline self-cache warning:", e);

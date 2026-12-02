@@ -808,6 +808,22 @@ object GoogleDriveUpdateManager {
     fun installDownloadedApkFile(context: Context, apkFile: File): Boolean {
         if (!apkFile.exists()) return false
         return try {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                if (!context.packageManager.canRequestPackageInstalls()) {
+                    try {
+                        val permIntent = Intent(
+                            android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                            Uri.parse("package:${context.packageName}")
+                        ).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        context.startActivity(permIntent)
+                        return true
+                    } catch (_: Exception) {
+                        // Fall through to standard package installer intent
+                    }
+                }
+            }
             val authority = "${context.packageName}.fileprovider"
             val apkUri = FileProvider.getUriForFile(context, authority, apkFile)
             val installIntent = Intent(Intent.ACTION_VIEW).apply {
