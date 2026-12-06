@@ -182,12 +182,14 @@ fun WaadSmartApp(
     }
 
     LaunchedEffect(state.teacherSchedule, state.notificationSettings, state.settings) {
-        LessonNotificationHelper.scheduleAllLessonAlarms(
-            context = context,
-            schedule = state.teacherSchedule,
-            settings = state.settings,
-            notifSettings = state.notificationSettings
-        )
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            LessonNotificationHelper.scheduleAllLessonAlarms(
+                context = context,
+                schedule = state.teacherSchedule,
+                settings = state.settings,
+                notifSettings = state.notificationSettings
+            )
+        }
     }
 
     var pendingBackupJson by remember { mutableStateOf<String?>(null) }
@@ -233,18 +235,7 @@ fun WaadSmartApp(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
         if (uri != null) {
-            try {
-                val content = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use {
-                    it.readText()
-                }
-                if (!content.isNullOrBlank()) {
-                    vm.restoreFromBackupJsonString(content)
-                } else {
-                    vm.showToast("ملف النسخة الاحتياطية فارغ ❌")
-                }
-            } catch (e: Exception) {
-                vm.showToast("ملف النسخة الاحتياطية غير صالح ❌")
-            }
+            vm.restoreFromBackupUri(context, uri)
         }
     }
 
@@ -550,247 +541,203 @@ fun WaadSmartApp(
                         )
                     }
                 ) { innerPadding ->
-                    val navOrder = remember {
-                        mapOf(
-                            "dashboard" to 0,
-                            "list" to 1,
-                            "entry" to 2,
-                            "attendance" to 3,
-                            "schedule" to 4,
-                            "settings" to 5
-                        )
-                    }
-
-                    AnimatedContent(
-                        targetState = state.view,
+                    Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(innerPadding),
-                        transitionSpec = {
-                            val initialIdx = navOrder[initialState] ?: 0
-                            val targetIdx = navOrder[targetState] ?: 0
-                            // In RTL, moving to a higher index (e.g. dashboard -> list) moves right-to-left
-                            val direction = if (targetIdx >= initialIdx) -1 else 1
-
-                            (slideInHorizontally(
-                                animationSpec = spring(
-                                    dampingRatio = 0.8f,
-                                    stiffness = 380f
-                                ),
-                                initialOffsetX = { fullWidth -> (fullWidth * 0.28f * direction).toInt() }
-                            ) + fadeIn(
-                                animationSpec = tween(durationMillis = 240)
-                            ) + scaleIn(
-                                initialScale = 0.94f,
-                                animationSpec = spring(
-                                    dampingRatio = 0.82f,
-                                    stiffness = 400f
+                            .padding(innerPadding)
+                    ) {
+                        when (state.view) {
+                            "list" -> {
+                                StudentsListScreen(
+                                    state = state,
+                                    filteredStudents = filteredStudents,
+                                    onSelectDept = vm::selectDepartment,
+                                    onSelectStage = vm::selectStage,
+                                    onSearchChange = vm::setSearch,
+                                    onOpenBulkAdd = { vm.setBulkModalOpen(true) },
+                                    onPickPdf = ::triggerPickPdfForStudents,
+                                    onPickImage = ::triggerPickImageForStudents,
+                                    onCaptureCamera = ::triggerCaptureCameraForStudents,
+                                    onSelectSec = vm::setGlobalSec,
+                                    onSelectSub = vm::setGlobalSub,
+                                    onSelectSort = vm::setSortFilter,
+                                    onOpenProfile = { vm.setProfileStudent(it) },
+                                    onOpenBonus = vm::openBonusModal,
+                                    onOpenShare = { vm.openShareModal(it, "single") },
+                                    onEditStudent = vm::startEditStudent,
+                                    onDeleteStudent = { vm.requestDeleteStudent(it) },
+                                    onDeleteStudentsBulk = vm::deleteStudentsBulk,
+                                    onSaveSectionNote = vm::saveSectionCurriculumNote,
+                                    onUpdateMissingHomework = vm::updateStudentMissingHomework,
+                                    onDeductDailyForMissingHomework = vm::deductDailyGradeForMissingHomework,
+                                    onTransferStudentSection = vm::transferStudentToSection
                                 )
-                            )).togetherWith(
-                                slideOutHorizontally(
-                                    animationSpec = spring(
-                                        dampingRatio = 0.85f,
-                                        stiffness = 400f
-                                    ),
-                                    targetOffsetX = { fullWidth -> -(fullWidth * 0.22f * direction).toInt() }
-                                ) + fadeOut(
-                                    animationSpec = tween(durationMillis = 180)
-                                ) + scaleOut(
-                                    targetScale = 0.95f,
-                                    animationSpec = tween(durationMillis = 180)
+                            }
+
+                            "attendance" -> {
+                                AttendanceScreen(
+                                    state = state,
+                                    filteredStudents = filteredStudents,
+                                    onSelectDept = vm::selectDepartment,
+                                    onSelectStage = vm::selectStage,
+                                    onDateChange = vm::setAttendanceDate,
+                                    onSelectSec = vm::setGlobalSec,
+                                    onStatusChange = vm::setStudentAttendanceStatus,
+                                    onToggleIntisab = vm::toggleStudentIntisabStatus,
+                                    onMarkBatchAttendance = vm::markBatchAttendance,
+                                    onShareDailyAbsenceReport = { stds, dateStr ->
+                                        val report = vm.buildDailyAbsenceReportText(stds, dateStr)
+                                        sharePlainText(context, report, "الموقف اليومي للغياب ($dateStr)")
+                                    },
+                                    onNotifyParentAbsenceWhatsApp = { std, dateStr, status, totAbs ->
+                                        val msg = vm.buildParentAbsenceWhatsAppMessage(std, dateStr, status, totAbs)
+                                        openWhatsAppOrShare(std.phone.trim(), msg)
+                                    },
+                                    onOpenPrintAttendance = { vm.setPrintMode(true) }
                                 )
-                            )
-                        },
-                        label = "bottom_nav_screen_transition"
-                    ) { activeView ->
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .verticalScroll(rememberScrollState())
-                                .padding(horizontal = 14.dp, vertical = 12.dp)
-                        ) {
-                            when (activeView) {
-                                "dashboard" -> {
-                                    DashboardScreen(
-                                        state = state,
-                                        stats = stats,
-                                        filteredCount = filteredStudents.size,
-                                        onSelectDept = vm::selectDepartment,
-                                        onSelectStage = vm::selectStage,
-                                        onSelectSec = vm::setGlobalSec,
-                                        onSelectSub = vm::setGlobalSub,
-                                        onJumpToLiveClass = vm::jumpToLiveClass,
-                                        onOpenSchedule = { vm.setView("schedule") },
-                                        onTriggerLessonAlert = { vm.triggerLessonNotificationNow(context) },
-                                        onPickRandomStudent = vm::pickRandomStudent,
-                                        onOpenCertificates = { vm.setCertificateModalOpen(true) },
-                                        onStartGradingMode = vm::startGradingMode,
-                                        onStartPrintMode = { vm.setPrintMode(true) },
-                                        onExportExcel = { triggerExportCsv() }
-                                    )
-                                }
+                            }
 
-                                "list" -> {
-                                    StudentsListScreen(
-                                        state = state,
-                                        filteredStudents = filteredStudents,
-                                        onSelectDept = vm::selectDepartment,
-                                        onSelectStage = vm::selectStage,
-                                        onSearchChange = vm::setSearch,
-                                        onOpenBulkAdd = { vm.setBulkModalOpen(true) },
-                                        onPickPdf = ::triggerPickPdfForStudents,
-                                        onPickImage = ::triggerPickImageForStudents,
-                                        onCaptureCamera = ::triggerCaptureCameraForStudents,
-                                        onSelectSec = vm::setGlobalSec,
-                                        onSelectSub = vm::setGlobalSub,
-                                        onSelectSort = vm::setSortFilter,
-                                        onOpenProfile = { vm.setProfileStudent(it) },
-                                        onOpenBonus = vm::openBonusModal,
-                                        onOpenShare = { vm.openShareModal(it, "single") },
-                                        onEditStudent = vm::startEditStudent,
-                                        onDeleteStudent = { vm.requestDeleteStudent(it) },
-                                        onDeleteStudentsBulk = vm::deleteStudentsBulk,
-                                        onSaveSectionNote = vm::saveSectionCurriculumNote,
-                                        onUpdateMissingHomework = vm::updateStudentMissingHomework,
-                                        onDeductDailyForMissingHomework = vm::deductDailyGradeForMissingHomework,
-                                        onTransferStudentSection = vm::transferStudentToSection
-                                    )
-                                }
-
-                                "entry" -> {
-                                    StudentEntryScreen(
-                                        state = state,
-                                        filteredCount = filteredStudents.size,
-                                        onSelectDept = vm::selectDepartment,
-                                        onSelectStage = vm::selectStage,
-                                        onNameChange = vm::onFormNameChange,
-                                        onSectionChange = vm::onFormSectionChange,
-                                        onPhoneChange = vm::onFormPhoneChange,
-                                        onIntisabChange = vm::onFormIntisabChange,
-                                        onSaveStudent = vm::handleSaveStudent,
-                                        onOpenBulkAdd = { vm.setBulkModalOpen(true) },
-                                        onTargetSecChange = vm::onBulkTargetSecChange,
-                                        onBulkTextChange = vm::onBulkTextChange,
-                                        onConfirmBulkAdd = vm::handleSmartBulkAdd,
-                                        onPickPdf = ::triggerPickPdfForStudents,
-                                        onPickImage = ::triggerPickImageForStudents,
-                                        onCaptureCamera = ::triggerCaptureCameraForStudents
-                                    )
-                                }
-
-                                "attendance" -> {
-                                    AttendanceScreen(
-                                        state = state,
-                                        filteredStudents = filteredStudents,
-                                        onSelectDept = vm::selectDepartment,
-                                        onSelectStage = vm::selectStage,
-                                        onDateChange = vm::setAttendanceDate,
-                                        onSelectSec = vm::setGlobalSec,
-                                        onStatusChange = vm::setStudentAttendanceStatus,
-                                        onToggleIntisab = vm::toggleStudentIntisabStatus,
-                                        onMarkBatchAttendance = vm::markBatchAttendance,
-                                        onShareDailyAbsenceReport = { stds, dateStr ->
-                                            val report = vm.buildDailyAbsenceReportText(stds, dateStr)
-                                            sharePlainText(context, report, "الموقف اليومي للغياب ($dateStr)")
-                                        },
-                                        onNotifyParentAbsenceWhatsApp = { std, dateStr, status, totAbs ->
-                                            val msg = vm.buildParentAbsenceWhatsAppMessage(std, dateStr, status, totAbs)
-                                            openWhatsAppOrShare(std.phone.trim(), msg)
-                                        },
-                                        onOpenPrintAttendance = { vm.setPrintMode(true) }
-                                    )
-                                }
-
-                                "schedule" -> {
-                                    ScheduleScreen(
-                                        state = state,
-                                        onUpdateSlot = { day, lesson, slot ->
-                                            vm.updateScheduleSlot(day, lesson, slot, context)
-                                        },
-                                        onCopyDaySchedule = { fromDay, toDay ->
-                                            vm.copyDaySchedule(fromDay, toDay, context)
-                                        },
-                                        onClearDaySchedule = { day ->
-                                            vm.clearDaySchedule(day, context)
-                                        },
-                                        onUpdateNotificationSettings = { enabled, lead ->
-                                            vm.updateNotificationSettings(enabled, lead, context)
-                                        },
-                                        onTriggerLessonNotification = { day, lesson ->
-                                            vm.triggerLessonNotificationNow(context, day, lesson)
-                                        },
-                                        onJumpToScheduledClass = { slot, targetView ->
-                                            vm.jumpToScheduledClass(slot, targetView)
+                            else -> {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .verticalScroll(rememberScrollState())
+                                        .padding(horizontal = 14.dp, vertical = 12.dp)
+                                ) {
+                                    when (state.view) {
+                                        "dashboard" -> {
+                                            DashboardScreen(
+                                                state = state,
+                                                stats = stats,
+                                                filteredCount = filteredStudents.size,
+                                                onSelectDept = vm::selectDepartment,
+                                                onSelectStage = vm::selectStage,
+                                                onSelectSec = vm::setGlobalSec,
+                                                onSelectSub = vm::setGlobalSub,
+                                                onJumpToLiveClass = vm::jumpToLiveClass,
+                                                onOpenSchedule = { vm.setView("schedule") },
+                                                onTriggerLessonAlert = { vm.triggerLessonNotificationNow(context) },
+                                                onPickRandomStudent = vm::pickRandomStudent,
+                                                onOpenCertificates = { vm.setCertificateModalOpen(true) },
+                                                onStartGradingMode = vm::startGradingMode,
+                                                onStartPrintMode = { vm.setPrintMode(true) },
+                                                onExportExcel = { triggerExportCsv() }
+                                            )
                                         }
-                                    )
-                                }
 
-                                "settings" -> {
-                                    SettingsScreen(
-                                        state = state,
-                                        activeTab = settingsTab,
-                                        onSelectTab = { settingsTab = it },
-                                        onPinChange = vm::updateSavedPin,
-                                        onRequestArchiveAndReset = { vm.setArchiveConfirmOpen(true) },
-                                        onDownloadBackup = { triggerSaveBackup() },
-                                        onRestoreBackup = {
-                                            try {
-                                                restoreBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
-                                            } catch (e: Exception) {
-                                                vm.showToast("تعذر فتح مستعرض الملفات ⚠️")
-                                            }
-                                        },
-                                        onMinistryChange = { vm.onSettingsFormChange(ministry = it) },
-                                        onSchoolChange = { vm.onSettingsFormChange(school = it) },
-                                        onTeacherChange = { vm.onSettingsFormChange(teacher = it) },
-                                        onYearChange = { vm.onSettingsFormChange(year = it) },
-                                        onSaveOfficialSettings = vm::handleSaveSettingsForm,
-                                        onToggleDeleteMode = vm::toggleDeleteMode,
-                                        onSelectDept = vm::selectDepartment,
-                                        onSelectStage = vm::selectStage,
-                                        onAddDept = vm::addDept,
-                                        onAddStage = vm::addStage,
-                                        onToggleStageMaxGrade = vm::toggleStageMaxGrade,
-                                        onAddSub = vm::addSub,
-                                        onAddSec = vm::addSecToStage,
-                                        onRequestDeleteStruct = vm::requestDeleteStruct,
-                                        onDriveUrlChange = vm::updateDriveUrl,
-                                        onDriveVersionChange = vm::updateDriveTargetVersion,
-                                        onDriveNotesChange = vm::updateDriveReleaseNotes,
-                                        onToggleDriveShowOnStartup = vm::toggleDriveShowOnStartup,
-                                        onPasteDriveUrlFromClipboard = {
-                                            val clip = GoogleDriveUpdateManager.readFromClipboard(context)
-                                            if (clip.isNotBlank()) {
-                                                vm.updateDriveUrl(clip)
-                                                vm.startAutomaticDriveApkUpdate(context, openDialog = false)
-                                            } else {
-                                                vm.showToast("الحافظة فارغة — انسخ رابط كوكل درايف أولاً ⚠️")
-                                            }
-                                        },
-                                        onCopyDriveUrlToClipboard = {
-                                            val urlToCopy = GoogleDriveUpdateManager.toDirectDownloadUrl(state.driveUpdateConfig.driveUrl)
-                                                .ifBlank { state.driveUpdateConfig.driveUrl }
-                                            if (urlToCopy.isNotBlank()) {
-                                                GoogleDriveUpdateManager.copyToClipboard(context, "Google Drive Update Link", urlToCopy)
-                                                vm.showToast("تم نسخ رابط تحديث كوكل درايف المباشر 📋")
-                                            }
-                                        },
-                                        onSaveAndShowDriveUpdateNow = {
-                                            vm.startAutomaticDriveApkUpdate(context, openDialog = false)
-                                        },
-                                        onInstallReadyDriveApk = {
-                                            vm.installReadyDownloadedApk(context)
-                                        },
-                                        onCheckRemoteDriveUpdateNow = vm::checkRemoteDriveUpdateNow,
-                                        onExportDriveUpdateJsonFile = { triggerExportUpdateJson() },
-                                        onShareDriveUpdateWhatsApp = {
-                                            val msg = vm.buildDriveUpdateShareMessage()
-                                            openWhatsAppOrShare("", msg)
+                                        "entry" -> {
+                                            StudentEntryScreen(
+                                                state = state,
+                                                filteredCount = filteredStudents.size,
+                                                onSelectDept = vm::selectDepartment,
+                                                onSelectStage = vm::selectStage,
+                                                onNameChange = vm::onFormNameChange,
+                                                onSectionChange = vm::onFormSectionChange,
+                                                onPhoneChange = vm::onFormPhoneChange,
+                                                onIntisabChange = vm::onFormIntisabChange,
+                                                onSaveStudent = vm::handleSaveStudent,
+                                                onOpenBulkAdd = { vm.setBulkModalOpen(true) },
+                                                onTargetSecChange = vm::onBulkTargetSecChange,
+                                                onBulkTextChange = vm::onBulkTextChange,
+                                                onConfirmBulkAdd = vm::handleSmartBulkAdd,
+                                                onPickPdf = ::triggerPickPdfForStudents,
+                                                onPickImage = ::triggerPickImageForStudents,
+                                                onCaptureCamera = ::triggerCaptureCameraForStudents
+                                            )
                                         }
-                                    )
+
+                                        "schedule" -> {
+                                            ScheduleScreen(
+                                                state = state,
+                                                onUpdateSlot = { day, lesson, slot ->
+                                                    vm.updateScheduleSlot(day, lesson, slot, context)
+                                                },
+                                                onCopyDaySchedule = { fromDay, toDay ->
+                                                    vm.copyDaySchedule(fromDay, toDay, context)
+                                                },
+                                                onClearDaySchedule = { day ->
+                                                    vm.clearDaySchedule(day, context)
+                                                },
+                                                onUpdateNotificationSettings = { enabled, lead ->
+                                                    vm.updateNotificationSettings(enabled, lead, context)
+                                                },
+                                                onTriggerLessonNotification = { day, lesson ->
+                                                    vm.triggerLessonNotificationNow(context, day, lesson)
+                                                },
+                                                onJumpToScheduledClass = { slot, targetView ->
+                                                    vm.jumpToScheduledClass(slot, targetView)
+                                                }
+                                            )
+                                        }
+
+                                        "settings" -> {
+                                            SettingsScreen(
+                                                state = state,
+                                                activeTab = settingsTab,
+                                                onSelectTab = { settingsTab = it },
+                                                onPinChange = vm::updateSavedPin,
+                                                onRequestArchiveAndReset = { vm.setArchiveConfirmOpen(true) },
+                                                onDownloadBackup = { triggerSaveBackup() },
+                                                onRestoreBackup = {
+                                                    try {
+                                                        restoreBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                                                    } catch (e: Exception) {
+                                                        vm.showToast("تعذر فتح مستعرض الملفات ⚠️")
+                                                    }
+                                                },
+                                                onMinistryChange = { vm.onSettingsFormChange(ministry = it) },
+                                                onSchoolChange = { vm.onSettingsFormChange(school = it) },
+                                                onTeacherChange = { vm.onSettingsFormChange(teacher = it) },
+                                                onYearChange = { vm.onSettingsFormChange(year = it) },
+                                                onSaveOfficialSettings = vm::handleSaveSettingsForm,
+                                                onToggleDeleteMode = vm::toggleDeleteMode,
+                                                onSelectDept = vm::selectDepartment,
+                                                onSelectStage = vm::selectStage,
+                                                onAddDept = vm::addDept,
+                                                onAddStage = vm::addStage,
+                                                onToggleStageMaxGrade = vm::toggleStageMaxGrade,
+                                                onAddSub = vm::addSub,
+                                                onAddSec = vm::addSecToStage,
+                                                onRequestDeleteStruct = vm::requestDeleteStruct,
+                                                onDriveUrlChange = vm::updateDriveUrl,
+                                                onDriveVersionChange = vm::updateDriveTargetVersion,
+                                                onDriveNotesChange = vm::updateDriveReleaseNotes,
+                                                onToggleDriveShowOnStartup = vm::toggleDriveShowOnStartup,
+                                                onPasteDriveUrlFromClipboard = {
+                                                    val clip = GoogleDriveUpdateManager.readFromClipboard(context)
+                                                    if (clip.isNotBlank()) {
+                                                        vm.updateDriveUrl(clip)
+                                                        vm.startAutomaticDriveApkUpdate(context, openDialog = false)
+                                                    } else {
+                                                        vm.showToast("الحافظة فارغة — انسخ رابط كوكل درايف أولاً ⚠️")
+                                                    }
+                                                },
+                                                onCopyDriveUrlToClipboard = {
+                                                    val urlToCopy = GoogleDriveUpdateManager.toDirectDownloadUrl(state.driveUpdateConfig.driveUrl)
+                                                        .ifBlank { state.driveUpdateConfig.driveUrl }
+                                                    if (urlToCopy.isNotBlank()) {
+                                                        GoogleDriveUpdateManager.copyToClipboard(context, "Google Drive Update Link", urlToCopy)
+                                                        vm.showToast("تم نسخ رابط تحديث كوكل درايف المباشر 📋")
+                                                    }
+                                                },
+                                                onSaveAndShowDriveUpdateNow = {
+                                                    vm.startAutomaticDriveApkUpdate(context, openDialog = false)
+                                                },
+                                                onInstallReadyDriveApk = {
+                                                    vm.installReadyDownloadedApk(context)
+                                                },
+                                                onCheckRemoteDriveUpdateNow = vm::checkRemoteDriveUpdateNow,
+                                                onExportDriveUpdateJsonFile = { triggerExportUpdateJson() },
+                                                onShareDriveUpdateWhatsApp = {
+                                                    val msg = vm.buildDriveUpdateShareMessage()
+                                                    openWhatsAppOrShare("", msg)
+                                                }
+                                            )
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.height(28.dp))
                                 }
                             }
-                            Spacer(modifier = Modifier.height(28.dp))
                         }
                     }
                 }

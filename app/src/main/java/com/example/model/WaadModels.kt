@@ -347,38 +347,81 @@ object WaadCalculator {
         return 100
     }
 
+    /**
+     * Converts an Intisab (attendance-exempt) student's written exam grade from out of 80 to out of 100.
+     * Example: 80 -> 100, 64 -> 80, 40 -> 50, 50 -> 63 (rounded to nearest integer).
+     */
+    fun convertIntisabWrittenTo100(rawWritten: Int): Int {
+        if (rawWritten <= 0) return 0
+        if (rawWritten <= 80) {
+            return ((rawWritten * 100.0) / 80.0).roundToInt().coerceIn(0, 100)
+        }
+        return rawWritten.coerceAtMost(100)
+    }
+
     fun calculateResults(
         g: SubjectGrades?,
-        maxAllowedGrade: Int
+        maxAllowedGrade: Int,
+        isIntisab: Boolean = false
     ): CalculatedResult {
         val failThreshold = if (maxAllowedGrade == 10) 5 else 50
         val grades = g ?: SubjectGrades()
 
         val isElementaryTen = maxAllowedGrade == 10
-        val hasM1 = if (isElementaryTen) grades.v1.isNotBlank() else (grades.v1.isNotBlank() || grades.v2.isNotBlank() || grades.v3.isNotBlank())
-        val hasM2 = if (isElementaryTen) grades.v4.isNotBlank() else (grades.v4.isNotBlank() || grades.v5.isNotBlank() || grades.v6.isNotBlank())
+        val useIntisabWrittenScale = isIntisab && !isElementaryTen
+
+        val hasM1 = when {
+            isElementaryTen -> grades.v1.isNotBlank()
+            useIntisabWrittenScale -> grades.v3.isNotBlank()
+            else -> grades.v1.isNotBlank() || grades.v2.isNotBlank() || grades.v3.isNotBlank()
+        }
+        val hasM2 = when {
+            isElementaryTen -> grades.v4.isNotBlank()
+            useIntisabWrittenScale -> grades.v6.isNotBlank()
+            else -> grades.v4.isNotBlank() || grades.v5.isNotBlank() || grades.v6.isNotBlank()
+        }
         val hasMid = grades.mid.isNotBlank()
-        val hasM3 = if (isElementaryTen) grades.v7.isNotBlank() else (grades.v7.isNotBlank() || grades.v8.isNotBlank() || grades.v9.isNotBlank())
-        val hasM4 = if (isElementaryTen) grades.v10.isNotBlank() else (grades.v10.isNotBlank() || grades.v11.isNotBlank() || grades.v12.isNotBlank())
+        val hasM3 = when {
+            isElementaryTen -> grades.v7.isNotBlank()
+            useIntisabWrittenScale -> grades.v9.isNotBlank()
+            else -> grades.v7.isNotBlank() || grades.v8.isNotBlank() || grades.v9.isNotBlank()
+        }
+        val hasM4 = when {
+            isElementaryTen -> grades.v10.isNotBlank()
+            useIntisabWrittenScale -> grades.v12.isNotBlank()
+            else -> grades.v10.isNotBlank() || grades.v11.isNotBlank() || grades.v12.isNotBlank()
+        }
         val hasFinal = grades.finalExam.isNotBlank()
         val hasSecondRound = grades.secondRound.isNotBlank()
 
         val m1 = if (hasM1) {
-            if (isElementaryTen) (grades.v1.toIntOrNull() ?: 0)
-            else (grades.v1.toIntOrNull() ?: 0) + (grades.v2.toIntOrNull() ?: 0) + (grades.v3.toIntOrNull() ?: 0)
+            when {
+                isElementaryTen -> (grades.v1.toIntOrNull() ?: 0)
+                useIntisabWrittenScale -> convertIntisabWrittenTo100(grades.v3.toIntOrNull() ?: 0)
+                else -> (grades.v1.toIntOrNull() ?: 0) + (grades.v2.toIntOrNull() ?: 0) + (grades.v3.toIntOrNull() ?: 0)
+            }
         } else 0
         val m2 = if (hasM2) {
-            if (isElementaryTen) (grades.v4.toIntOrNull() ?: 0)
-            else (grades.v4.toIntOrNull() ?: 0) + (grades.v5.toIntOrNull() ?: 0) + (grades.v6.toIntOrNull() ?: 0)
+            when {
+                isElementaryTen -> (grades.v4.toIntOrNull() ?: 0)
+                useIntisabWrittenScale -> convertIntisabWrittenTo100(grades.v6.toIntOrNull() ?: 0)
+                else -> (grades.v4.toIntOrNull() ?: 0) + (grades.v5.toIntOrNull() ?: 0) + (grades.v6.toIntOrNull() ?: 0)
+            }
         } else 0
         val mid = if (hasMid) (grades.mid.toIntOrNull() ?: 0) else 0
         val m3 = if (hasM3) {
-            if (isElementaryTen) (grades.v7.toIntOrNull() ?: 0)
-            else (grades.v7.toIntOrNull() ?: 0) + (grades.v8.toIntOrNull() ?: 0) + (grades.v9.toIntOrNull() ?: 0)
+            when {
+                isElementaryTen -> (grades.v7.toIntOrNull() ?: 0)
+                useIntisabWrittenScale -> convertIntisabWrittenTo100(grades.v9.toIntOrNull() ?: 0)
+                else -> (grades.v7.toIntOrNull() ?: 0) + (grades.v8.toIntOrNull() ?: 0) + (grades.v9.toIntOrNull() ?: 0)
+            }
         } else 0
         val m4 = if (hasM4) {
-            if (isElementaryTen) (grades.v10.toIntOrNull() ?: 0)
-            else (grades.v10.toIntOrNull() ?: 0) + (grades.v11.toIntOrNull() ?: 0) + (grades.v12.toIntOrNull() ?: 0)
+            when {
+                isElementaryTen -> (grades.v10.toIntOrNull() ?: 0)
+                useIntisabWrittenScale -> convertIntisabWrittenTo100(grades.v12.toIntOrNull() ?: 0)
+                else -> (grades.v10.toIntOrNull() ?: 0) + (grades.v11.toIntOrNull() ?: 0) + (grades.v12.toIntOrNull() ?: 0)
+            }
         } else 0
         val finalExam = if (hasFinal) (grades.finalExam.toIntOrNull() ?: 0) else 0
         val secondRoundExam = if (hasSecondRound) (grades.secondRound.toIntOrNull() ?: 0) else 0

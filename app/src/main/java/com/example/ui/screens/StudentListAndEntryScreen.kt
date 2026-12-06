@@ -13,12 +13,15 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -162,16 +165,19 @@ fun StudentsListScreen(
     )
     val currentSectionNote = state.sectionNotes[currentNoteKey]
 
-    Column(
-        modifier = Modifier.fillMaxWidth(),
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 14.dp, top = 12.dp, end = 14.dp, bottom = 40.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        ScopeSelectorBanner(
-            state = state,
-            filteredCount = filteredStudents.size,
-            onSelectDept = onSelectDept,
-            onSelectStage = onSelectStage
-        )
+        item(key = "header_scope_and_filters") {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                ScopeSelectorBanner(
+                    state = state,
+                    filteredCount = filteredStudents.size,
+                    onSelectDept = onSelectDept,
+                    onSelectStage = onSelectStage
+                )
 
         // Section Homework & Curriculum Progress Card (مفكرة الواجبات وموقف المنهج لكل شعبة)
         Box(
@@ -613,55 +619,61 @@ fun StudentsListScreen(
                     }
                 }
             }
+            }
+        }
         }
 
         // Student Items
         if (filteredStudents.isEmpty()) {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(22.dp),
-                color = cardBg,
-                border = BorderStroke(1.dp, cardBorder),
-                shadowElevation = 1.dp
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 36.dp, horizontal = 20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+            item(key = "empty_students_state") {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(22.dp),
+                    color = cardBg,
+                    border = BorderStroke(1.dp, cardBorder),
+                    shadowElevation = 1.dp
                 ) {
-                    Box(
+                    Column(
                         modifier = Modifier
-                            .size(54.dp)
-                            .clip(CircleShape)
-                            .background(Indigo500.copy(alpha = 0.12f)),
-                        contentAlignment = Alignment.Center
+                            .fillMaxWidth()
+                            .padding(vertical = 36.dp, horizontal = 20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.GroupAdd,
-                            contentDescription = null,
-                            tint = Indigo500,
-                            modifier = Modifier.size(26.dp)
+                        Box(
+                            modifier = Modifier
+                                .size(54.dp)
+                                .clip(CircleShape)
+                                .background(Indigo500.copy(alpha = 0.12f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.GroupAdd,
+                                contentDescription = null,
+                                tint = Indigo500,
+                                modifier = Modifier.size(26.dp)
+                            )
+                        }
+                        Text(
+                            text = "لا توجد أسماء طلاب مسجلة في هذا النطاق",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Black),
+                            color = if (state.darkMode) Color.White else Slate900,
+                            textAlign = TextAlign.Center
+                        )
+                        Text(
+                            text = "اضغط على زر (+) في الشريط السفلي لإضافة طلاب فرادى أو دفعة واحدة.",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = Slate400,
+                            textAlign = TextAlign.Center
                         )
                     }
-                    Text(
-                        text = "لا توجد أسماء طلاب مسجلة في هذا النطاق",
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Black),
-                        color = if (state.darkMode) Color.White else Slate900,
-                        textAlign = TextAlign.Center
-                    )
-                    Text(
-                        text = "اضغط على زر (+) في الشريط السفلي لإضافة طلاب فرادى أو دفعة واحدة.",
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = Slate400,
-                        textAlign = TextAlign.Center
-                    )
                 }
             }
         } else {
-            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                filteredStudents.forEachIndexed { idx, student ->
+            itemsIndexed(
+                items = filteredStudents,
+                key = { _, student -> student.id }
+            ) { idx, student ->
                     val missingHwCount = state.missingHomework["${student.id}_$activeSub"] ?: 0
                     val isSelected = student.id in selectedStudentIds
                     val activeBulkBar = isSelectionMode || selectedStudentIds.isNotEmpty()
@@ -881,7 +893,6 @@ fun StudentsListScreen(
                     }
                 }
             }
-        }
     }
 
     // Dedicated Transfer Student Section Dialog (Accessible directly from every Student Card)

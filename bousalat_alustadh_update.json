@@ -1,11 +1,11 @@
 {
   "appName": "بوصلة الأستاذ",
   "packageName": "com.aistudio.alwaadsmart.wbvqkz",
-  "versionName": "4.3",
-  "versionCode": 16,
+  "versionName": "4.5",
+  "versionCode": 18,
   "apkDriveUrl": "https://drive.google.com/file/d/PUT_YOUR_GOOGLE_DRIVE_FILE_ID_HERE/view?usp=sharing",
   "directDownloadUrl": "https://drive.google.com/uc?export=download&id=PUT_YOUR_GOOGLE_DRIVE_FILE_ID_HERE",
-  "releaseNotes": "تحديث جديد لتطبيق بوصلة الأستاذ (v4.3): دعم نظام التحديث المباشر من كوكل درايف، ونظام طلاب الانتساب (معفي من الحضور اليومي)، والاستخراج الذكي للأسماء، وتطوير سجل الحضور والطباعة الرسمية.",
+  "releaseNotes": "تحديث جديد لتطبيق بوصلة الأستاذ (v4.5): إضافة ميزة نقل الطالب بين الشعب مع كافة درجاته وسجلاته، وتحديث نظام الأوفلاين والأمان.",
   "showPromptOnStartup": true,
   "isMandatory": false
 }

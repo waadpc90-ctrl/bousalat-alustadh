@@ -437,7 +437,8 @@ class WaadViewModel(
 
     fun calculateStudentResult(stdId: String, subject: String, state: WaadUiState = _uiState.value): CalculatedResult {
         val key = "${stdId}_$subject"
-        return WaadCalculator.calculateResults(state.grades[key], state.maxAllowedGrade)
+        val isIntisab = WaadCalculator.isStudentIntisab(stdId, state.studentTags)
+        return WaadCalculator.calculateResults(state.grades[key], state.maxAllowedGrade, isIntisab)
     }
 
     fun getSpeedList(state: WaadUiState = _uiState.value): List<Student> {
@@ -1504,10 +1505,17 @@ class WaadViewModel(
             showToast("يرجى اختيار المادة للرصد ⚠️")
             return
         }
+        val firstStd = getSpeedList(state).firstOrNull()
+        val firstIsIntisab = firstStd != null && state.maxAllowedGrade != 10 &&
+            WaadCalculator.isStudentIntisab(firstStd.id, state.studentTags)
         _uiState.update {
             it.copy(
                 globalSub = sub,
-                speedConfig = SpeedConfig(activeIndex = 0, activeTab = "m1", activeSubFieldIdx = 0),
+                speedConfig = SpeedConfig(
+                    activeIndex = 0,
+                    activeTab = "m1",
+                    activeSubFieldIdx = if (firstIsIntisab) 2 else 0
+                ),
                 isSpeedMode = true
             )
         }
@@ -1519,7 +1527,15 @@ class WaadViewModel(
 
     fun updateSpeedConfig(index: Int? = null, tab: String? = null, subFieldIdx: Int? = null) {
         _uiState.update { state ->
+            val newIndex = index ?: state.speedConfig.activeIndex
+            val newTab = tab ?: state.speedConfig.activeTab
+            val isMonthlyTab = newTab != "mid" && newTab != "final" && newTab != "secondRound" && state.maxAllowedGrade != 10
+            val targetStd = getSpeedList(state).getOrNull(newIndex)
+            val isTargetIntisab = isMonthlyTab && targetStd != null &&
+                WaadCalculator.isStudentIntisab(targetStd.id, state.studentTags)
+
             val resolvedSubIdx = when {
+                isTargetIntisab -> 2
                 subFieldIdx != null -> subFieldIdx
                 index != null && index != state.speedConfig.activeIndex -> 0
                 tab != null && tab != state.speedConfig.activeTab -> 0
@@ -1527,8 +1543,8 @@ class WaadViewModel(
             }
             state.copy(
                 speedConfig = state.speedConfig.copy(
-                    activeIndex = index ?: state.speedConfig.activeIndex,
-                    activeTab = tab ?: state.speedConfig.activeTab,
+                    activeIndex = newIndex,
+                    activeTab = newTab,
                     activeSubFieldIdx = resolvedSubIdx
                 )
             )
@@ -1546,6 +1562,11 @@ class WaadViewModel(
         if (t == "secondRound") return g.secondRound.toIntOrNull() ?: 0
         val mIdx = t.removePrefix("m").toIntOrNull() ?: 1
         val start = (mIdx - 1) * 3 + 1
+        val isIntisab = state.maxAllowedGrade != 10 && WaadCalculator.isStudentIntisab(std.id, state.studentTags)
+        if (isIntisab) {
+            val w = g.getField("v${start + 2}").toIntOrNull() ?: return 0
+            return WaadCalculator.convertIntisabWrittenTo100(w)
+        }
         return (g.getField("v$start").toIntOrNull() ?: 0) +
             (g.getField("v${start + 1}").toIntOrNull() ?: 0) +
             (g.getField("v${start + 2}").toIntOrNull() ?: 0)
@@ -1567,12 +1588,26 @@ class WaadViewModel(
         val num = rawValue.toIntOrNull()
         if (num == null || num < 0) return false
         val maxGrade = state.maxAllowedGrade
+        val isIntisab = maxGrade != 10 && WaadCalculator.isStudentIntisab(curStdId, state.studentTags)
 
         if (fieldName.startsWith("v")) {
-            val otherSum = WaadCalculator.getMonthOtherSum(currentStdGrades, fieldName)
-            if (num + otherSum > maxGrade) {
-                showToast("❌ مرفوض! مجموع الشهر سيتجاوز ($maxGrade).")
-                return false
+            if (isIntisab) {
+                val fNum = fieldName.removePrefix("v").toIntOrNull() ?: 1
+                val posInMonth = (fNum - 1) % 3 // 0=يومي, 1=عملي, 2=تحريري
+                if (posInMonth != 2) {
+                    showToast("🏠 طالب الانتساب ليس له درجة يومي — أدخل التحريري فقط (من 80)")
+                    return false
+                }
+                if (num > 80) {
+                    showToast("❌ درجة التحريري لطالب الانتساب من 80 كحد أقصى (وتُحوّل تلقائياً من 100)")
+                    return false
+                }
+            } else {
+                val otherSum = WaadCalculator.getMonthOtherSum(currentStdGrades, fieldName)
+                if (num + otherSum > maxGrade) {
+                    showToast("❌ مرفوض! مجموع الشهر سيتجاوز ($maxGrade).")
+                    return false
+                }
             }
         } else {
             if (num > maxGrade) {
@@ -1591,18 +1626,20 @@ class WaadViewModel(
         val state = _uiState.value
         val list = getSpeedList(state)
         val activeTab = state.speedConfig.activeTab
-        val isMonthlyTab = activeTab != "mid" && activeTab != "final" && activeTab != "secondRound"
+        val isMonthlyTab = activeTab != "mid" && activeTab != "final" && activeTab != "secondRound" && state.maxAllowedGrade != 10
         val curIdx = state.speedConfig.activeIndex
+        val curStd = list.getOrNull(curIdx)
+        val isCurIntisab = isMonthlyTab && curStd != null && WaadCalculator.isStudentIntisab(curStd.id, state.studentTags)
         val curSubIdx = state.speedConfig.activeSubFieldIdx
 
-        if (isMonthlyTab && curSubIdx < 2) {
+        if (isMonthlyTab && !isCurIntisab && curSubIdx < 2) {
             val nextSubIdx = curSubIdx + 1
             val nextLabel = if (nextSubIdx == 1) "العملي" else "التحريري"
             updateSpeedConfig(subFieldIdx = nextSubIdx)
             showToast("⬅️ انتقل المؤشر إلى حقل $nextLabel")
         } else {
             if (curIdx < list.size - 1) {
-                updateSpeedConfig(index = curIdx + 1, subFieldIdx = 0)
+                updateSpeedConfig(index = curIdx + 1, subFieldIdx = null)
             } else {
                 showToast("✅ وصلت إلى آخر طالب في القائمة")
             }
@@ -1683,8 +1720,34 @@ class WaadViewModel(
             return
         }
 
-        // Monthly Tab (m1, m2, m3, m4): Sequential progression يومي (0) -> عملي (1) -> تحريري (2) -> الطالب التالي
+        // Monthly Tab (m1, m2, m3, m4):
         val mIdx = activeTab.removePrefix("m").toIntOrNull() ?: 1
+        val isCurIntisab = maxGrade != 10 && WaadCalculator.isStudentIntisab(curStd.id, state.studentTags)
+        if (isCurIntisab) {
+            val valNum = parsedNums.first()
+            if (valNum !in 0..80) {
+                showToast("❌ درجة التحريري لطالب الانتساب تكون من 80 كحد أقصى")
+                return
+            }
+            val writtenField = "v${(mIdx - 1) * 3 + 3}"
+            val accepted = handleGradeChange(curStd.id, writtenField, valNum.toString())
+            if (accepted) {
+                val converted = WaadCalculator.convertIntisabWrittenTo100(valNum)
+                showToast("🎙️ انتساب: تحريري ($valNum/80 ⬅️ $converted/100) للطالب (${curStd.name}) ✅")
+                viewModelScope.launch {
+                    delay(450)
+                    val curIdx = _uiState.value.speedConfig.activeIndex
+                    if (curIdx < list.size - 1) {
+                        updateSpeedConfig(index = curIdx + 1, subFieldIdx = null)
+                    } else {
+                        showToast("🎉 اكتمل رصد جميع طلاب الشعبة في هذا الشهر!")
+                    }
+                }
+            }
+            return
+        }
+
+        // Regular student: Sequential progression يومي (0) -> عملي (1) -> تحريري (2) -> الطالب التالي
         var targetSubIdx = state.speedConfig.activeSubFieldIdx.coerceIn(0, 2)
         val enteredSummary = mutableListOf<String>()
         var completedThirdField = false
@@ -1711,7 +1774,7 @@ class WaadViewModel(
                 delay(450)
                 val curIdx = _uiState.value.speedConfig.activeIndex
                 if (curIdx < list.size - 1) {
-                    updateSpeedConfig(index = curIdx + 1, subFieldIdx = 0)
+                    updateSpeedConfig(index = curIdx + 1, subFieldIdx = null)
                 } else {
                     updateSpeedConfig(subFieldIdx = 0)
                     showToast("🎉 اكتمل رصد جميع طلاب الشعبة في هذا الشهر!")
@@ -1809,8 +1872,9 @@ class WaadViewModel(
         }
         sb.append("━━━━━━━━━━━━━━━━━━━━\n\n")
 
+        val isStudentIntisabFlag = WaadCalculator.isStudentIntisab(student.id, state.studentTags)
         for (sub in subs) {
-            val res = WaadCalculator.calculateResults(state.grades["${student.id}_$sub"], stdMax)
+            val res = WaadCalculator.calculateResults(state.grades["${student.id}_$sub"], stdMax, isStudentIntisabFlag)
             sb.append("📖 *مادة: $sub*\n")
             if (res.hasM1 || res.hasM2) {
                 sb.append("• الفصل الأول: ش1 (${if (res.hasM1) res.m1 else "-"}) | ش2 (${if (res.hasM2) res.m2 else "-"}) | المعدل (${if (res.hasAvg1) res.avg1 else "-"})\n")
@@ -2360,14 +2424,50 @@ class WaadViewModel(
         )
     }
 
+    fun restoreFromBackupUri(context: Context, uri: Uri) {
+        showToast("⏳ جاري استرجاع النسخة الاحتياطية...")
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            try {
+                val content = context.contentResolver.openInputStream(uri)
+                    ?.bufferedReader(Charsets.UTF_8)
+                    ?.use { it.readText() }
+                if (!content.isNullOrBlank()) {
+                    restoreFromBackupJsonString(content)
+                } else {
+                    showToast("ملف النسخة الاحتياطية فارغ ❌")
+                }
+            } catch (e: Exception) {
+                showToast("ملف النسخة الاحتياطية غير صالح ❌")
+            }
+        }
+    }
+
     fun restoreFromBackupJsonString(jsonStr: String) {
-        viewModelScope.launch {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             val res = repository.importFullBackupJson(jsonStr)
             if (res != null) {
                 val (newSettings, newSchedule) = res
-                val firstStage = newSettings.structure.firstOrNull()?.stages?.firstOrNull()
-                val defaultSub = firstStage?.subjects?.firstOrNull() ?: ""
-                val defaultSec = firstStage?.sections?.firstOrNull() ?: "أ"
+                // Wait briefly for the atomic Room transaction Flow emission to populate students
+                var bestDeptIdx = 0
+                var bestStageIdx = 0
+                val currentStds = _uiState.value.students
+                if (currentStds.isNotEmpty()) {
+                    val firstStd = currentStds.first()
+                    val dIdx = newSettings.structure.indexOfFirst { it.name == firstStd.deptName }
+                    if (dIdx >= 0) {
+                        bestDeptIdx = dIdx
+                        val sIdx = newSettings.structure[dIdx].stages.indexOfFirst { it.name == firstStd.stageName }
+                        if (sIdx >= 0) bestStageIdx = sIdx
+                    }
+                }
+                val activeStage = newSettings.structure.getOrNull(bestDeptIdx)?.stages?.getOrNull(bestStageIdx)
+                    ?: newSettings.structure.firstOrNull()?.stages?.firstOrNull()
+                val defaultSub = activeStage?.subjects?.firstOrNull() ?: ""
+                val defaultSec = activeStage?.sections?.firstOrNull() ?: "أ"
+                val secNotes = repository.loadSectionNotes()
+                val missHw = repository.loadMissingHomework()
+                val notifCfg = repository.loadNotificationSettings()
+
                 _uiState.update {
                     it.copy(
                         settings = newSettings,
@@ -2376,18 +2476,18 @@ class WaadViewModel(
                         settingsFormTeacher = newSettings.teacherName,
                         settingsFormYear = newSettings.academicYear,
                         teacherSchedule = newSchedule,
-                        sectionNotes = repository.loadSectionNotes(),
-                        missingHomework = repository.loadMissingHomework(),
-                        notificationSettings = repository.loadNotificationSettings(),
-                        selDeptIdx = 0,
-                        selStageIdx = 0,
+                        sectionNotes = secNotes,
+                        missingHomework = missHw,
+                        notificationSettings = notifCfg,
+                        selDeptIdx = bestDeptIdx,
+                        selStageIdx = bestStageIdx,
                         globalSec = "",
                         globalSub = defaultSub,
                         formSection = defaultSec,
                         bulkTargetSec = defaultSec
                     )
                 }
-                showToast("تمت استعادة النسخة الاحتياطية وتحديث المتغيرات بنجاح 🔄")
+                showToast("تمت استعادة النسخة الاحتياطية وتحديث السجلات فوراً بنجاح ✅")
             } else {
                 showToast("ملف النسخة الاحتياطية غير صالح ❌")
             }
@@ -2466,10 +2566,22 @@ class WaadViewModel(
         val failThresh = state.failThreshold
 
         val filtered = when (sortOrder) {
-            "top_score" -> baseFiltered.sortedByDescending { s ->
-                val res = calculateStudentResult(s.id, sub, state)
-                val effectiveSaei = min(maxGrade, res.saei + res.qarar)
-                res.secondRoundResult ?: if (res.hasFinalResult) res.finalResult else effectiveSaei
+            "top_score" -> if (templateType == "written_only") {
+                val mIdx = monthKey.removePrefix("m").toIntOrNull()?.coerceIn(1, 4) ?: 1
+                val startField = (mIdx - 1) * 3 + 1
+                baseFiltered.sortedByDescending { s ->
+                    val g = state.grades["${s.id}_$sub"] ?: SubjectGrades()
+                    val raw = g.getField("v${startField + 2}").ifBlank {
+                        if (maxGrade == 10) g.getField("v$startField") else ""
+                    }
+                    raw.toIntOrNull() ?: -1
+                }
+            } else {
+                baseFiltered.sortedByDescending { s ->
+                    val res = calculateStudentResult(s.id, sub, state)
+                    val effectiveSaei = min(maxGrade, res.saei + res.qarar)
+                    res.secondRoundResult ?: if (res.hasFinalResult) res.finalResult else effectiveSaei
+                }
             }
             "passed_only" -> baseFiltered.filter { s ->
                 val res = calculateStudentResult(s.id, sub, state)
@@ -2491,17 +2603,17 @@ class WaadViewModel(
         val thBg = if (colorTheme) "#eef2ff" else "#f3f4f6"
         val accentBorder = if (colorTheme) "#312e81" else "#000000"
 
+        val monthDisplayLabel = when (monthKey) {
+            "m1" -> "الفصل الأول - الشهر الأول"
+            "m2" -> "الفصل الأول - الشهر الثاني"
+            "m3" -> "الفصل الثاني - الشهر الأول"
+            "m4" -> "الفصل الثاني - الشهر الثاني"
+            else -> "المتابعة الشهرية"
+        }
+
         val reportTitle = when (templateType) {
-            "monthly" -> {
-                val mLabel = when (monthKey) {
-                    "m1" -> "الفصل الأول - الشهر الأول"
-                    "m2" -> "الفصل الأول - الشهر الثاني"
-                    "m3" -> "الفصل الثاني - الشهر الأول"
-                    "m4" -> "الفصل الثاني - الشهر الثاني"
-                    else -> "المتابعة الشهرية"
-                }
-                "سجل المتابعة اليومي والشهري التفصيلي ($mLabel)"
-            }
+            "monthly" -> "سجل المتابعة اليومي والشهري التفصيلي ($monthDisplayLabel)"
+            "written_only" -> "كشف أسماء الطلاب ودرجات الامتحان التحريري ($monthDisplayLabel)"
             "attendance" -> "سجل الحضور والغياب والإنذارات الوزاري الرسمي"
             "blank_roster" -> "سجل الرصد الورقي الفارغ (قائمة الدرجات والمتابعة الصفية)"
             else -> "سجل درجات الطلاب السنوي الشامل"
@@ -2513,13 +2625,18 @@ class WaadViewModel(
                 val startField = (mIdx - 1) * 3 + 1
                 val rows = filtered.mapIndexed { idx, s ->
                     val g = state.grades["${s.id}_$sub"] ?: SubjectGrades()
-                    val vDaily = g.getField("v$startField").toIntOrNull()
-                    val vPractical = g.getField("v${startField + 1}").toIntOrNull()
+                    val isIntisab = maxGrade != 10 && WaadCalculator.isStudentIntisab(s.id, state.studentTags)
+                    val vDaily = if (isIntisab) null else g.getField("v$startField").toIntOrNull()
+                    val vPractical = if (isIntisab) null else g.getField("v${startField + 1}").toIntOrNull()
                     val vWritten = g.getField("v${startField + 2}").toIntOrNull()
-                    val hasAny = vDaily != null || vPractical != null || vWritten != null
-                    val sum = (vDaily ?: 0) + (vPractical ?: 0) + (vWritten ?: 0)
+                    val hasAny = if (isIntisab) vWritten != null else (vDaily != null || vPractical != null || vWritten != null)
+                    val sum = if (isIntisab) {
+                        if (vWritten != null) WaadCalculator.convertIntisabWrittenTo100(vWritten) else 0
+                    } else {
+                        (vDaily ?: 0) + (vPractical ?: 0) + (vWritten ?: 0)
+                    }
                     val hwMissing = state.missingHomework["${s.id}_$sub"] ?: 0
-                    val absCount = state.attendance.count { (k, v) -> k.startsWith("${s.id}_") && v == "absent" }
+                    val absCount = if (isIntisab) 0 else state.attendance.count { (k, v) -> k.startsWith("${s.id}_") && v == "absent" }
                     val evalLabel = if (!hasAny) "-" else when {
                         sum >= (maxGrade * 0.9).toInt() -> "امتياز 🌟"
                         sum >= (maxGrade * 0.8).toInt() -> "جيد جداً"
@@ -2531,14 +2648,14 @@ class WaadViewModel(
                     """
                     <tr>
                         <td>${idx + 1}</td>
-                        <td style="text-align:right;padding-right:8px;">${escapeHtml(s.name)}</td>
+                        <td style="text-align:right;padding-right:8px;">${escapeHtml(s.name)}${if (isIntisab) " (انتساب)" else ""}</td>
                         <td>${escapeHtml(s.section)}</td>
-                        <td>${vDaily ?: "-"}</td>
-                        <td>${vPractical ?: "-"}</td>
-                        <td>${vWritten ?: "-"}</td>
+                        <td>${if (isIntisab) "معفي 🏠" else (vDaily ?: "-")}</td>
+                        <td>${if (isIntisab) "-" else (vPractical ?: "-")}</td>
+                        <td>${if (isIntisab && vWritten != null) "$vWritten / 80" else (vWritten ?: "-")}</td>
                         <td style="color:$sumColor;font-size:12px;">${if (hasAny) sum else "-"}</td>
-                        <td style="color:${if (colorTheme && hwMissing > 0) "#d97706" else "#000"};">${if (hwMissing > 0) "$hwMissing نقص" else "ملتزم"}</td>
-                        <td style="color:${if (colorTheme && absCount > 0) "#dc2626" else "#000"};">${if (absCount > 0) "$absCount يوم" else "0"}</td>
+                        <td style="color:${if (colorTheme && !isIntisab && hwMissing > 0) "#d97706" else "#000"};">${if (isIntisab) "معفي" else if (hwMissing > 0) "$hwMissing نقص" else "ملتزم"}</td>
+                        <td style="color:${if (colorTheme && !isIntisab && absCount > 0) "#dc2626" else "#000"};">${if (isIntisab) "معفي" else if (absCount > 0) "$absCount يوم" else "0"}</td>
                         <td>$evalLabel</td>
                     </tr>
                     """.trimIndent()
@@ -2558,6 +2675,45 @@ class WaadViewModel(
                             <th>الواجبات البيتية</th>
                             <th>أيام الغياب</th>
                             <th>التقدير والمستوى</th>
+                        </tr>
+                    </thead>
+                    <tbody>$rows</tbody>
+                </table>
+                """.trimIndent()
+            }
+            "written_only" -> {
+                val mIdx = monthKey.removePrefix("m").toIntOrNull()?.coerceIn(1, 4) ?: 1
+                val startField = (mIdx - 1) * 3 + 1
+                val rows = filtered.mapIndexed { idx, s ->
+                    val g = state.grades["${s.id}_$sub"] ?: SubjectGrades()
+                    val isIntisab = maxGrade != 10 && WaadCalculator.isStudentIntisab(s.id, state.studentTags)
+                    val writtenRaw = g.getField("v${startField + 2}").ifBlank {
+                        if (maxGrade == 10) g.getField("v$startField") else ""
+                    }
+                    val writtenInt = writtenRaw.toIntOrNull()
+                    val displayWritten = if (isIntisab && writtenInt != null) {
+                        val converted = WaadCalculator.convertIntisabWrittenTo100(writtenInt)
+                        "$converted (من 100 • $writtenInt/80 انتساب)"
+                    } else {
+                        writtenRaw.ifBlank { "-" }
+                    }
+                    val gradeColor = if (!colorTheme || writtenRaw.isBlank()) "#000" else if (isIntisab) "#6d28d9" else "#312e81"
+                    """
+                    <tr>
+                        <td style="font-size:13px;padding:7px 6px;">${idx + 1}</td>
+                        <td style="text-align:right;padding:7px 12px;font-size:13px;">${escapeHtml(s.name)}${if (isIntisab) " (انتساب)" else ""}</td>
+                        <td style="font-size:14px;padding:7px 8px;color:$gradeColor;font-weight:900;">${escapeHtml(displayWritten)}</td>
+                    </tr>
+                    """.trimIndent()
+                }.joinToString("\n")
+
+                """
+                <table>
+                    <thead>
+                        <tr>
+                            <th style="width:8%;font-size:13px;padding:8px 6px;">ت</th>
+                            <th style="width:62%;font-size:13px;padding:8px 12px;">اسم الطالب</th>
+                            <th style="width:30%;font-size:13px;padding:8px 8px;">درجة التحريري</th>
                         </tr>
                     </thead>
                     <tbody>$rows</tbody>
@@ -2782,8 +2938,16 @@ class WaadViewModel(
         val filtered = getFilteredStudentsList(state)
         val stats = computeStats(state)
         val secLabel = state.globalSec.ifBlank { "كل الشعب" }
+        val monthShareLabel = when (monthKey) {
+            "m1" -> "الفصل الأول - الشهر الأول"
+            "m2" -> "الفصل الأول - الشهر الثاني"
+            "m3" -> "الفصل الثاني - الشهر الأول"
+            "m4" -> "الفصل الثاني - الشهر الثاني"
+            else -> monthKey
+        }
         val templateTitle = when (templateType) {
-            "monthly" -> "سجل المتابعة الشهري ($monthKey)"
+            "monthly" -> "سجل المتابعة الشهري ($monthShareLabel)"
+            "written_only" -> "كشف الأسماء ودرجات الامتحان التحريري ($monthShareLabel)"
             "attendance" -> "سجل الحضور والغياب الرسمي"
             "blank_roster" -> "قائمة أسماء الطلاب الرسمية"
             else -> "السجل السنوي الشامل للدرجات"
@@ -2795,8 +2959,10 @@ class WaadViewModel(
             append("📚 *الصف:* ${state.currentDept.name} - ${state.currentStage.name} ($secLabel)\n")
             append("📖 *المادة:* $sub | *العام:* ${state.settings.academicYear}\n")
             append("━━━━━━━━━━━━━━━━━━━━\n")
-            append("👥 *العدد الكلي:* ${stats.total} | ✅ *الناجحون:* ${stats.passed} | ⚠️ *المكملون/الراسبون:* ${stats.failed} | 📈 *النسبة:* ${stats.rate}%\n")
-            append("━━━━━━━━━━━━━━━━━━━━\n")
+            if (templateType != "written_only") {
+                append("👥 *العدد الكلي:* ${stats.total} | ✅ *الناجحون:* ${stats.passed} | ⚠️ *المكملون/الراسبون:* ${stats.failed} | 📈 *النسبة:* ${stats.rate}%\n")
+                append("━━━━━━━━━━━━━━━━━━━━\n")
+            }
             filtered.take(40).forEachIndexed { idx, s ->
                 when (templateType) {
                     "attendance" -> {
@@ -2814,11 +2980,34 @@ class WaadViewModel(
                         val mIdx = monthKey.removePrefix("m").toIntOrNull()?.coerceIn(1, 4) ?: 1
                         val start = (mIdx - 1) * 3 + 1
                         val g = state.grades["${s.id}_$sub"] ?: SubjectGrades()
-                        val d = g.getField("v$start").ifBlank { "-" }
-                        val p = g.getField("v${start + 1}").ifBlank { "-" }
-                        val w = g.getField("v${start + 2}").ifBlank { "-" }
-                        val sum = (d.toIntOrNull() ?: 0) + (p.toIntOrNull() ?: 0) + (w.toIntOrNull() ?: 0)
-                        append("${idx + 1}. ${s.name} (${s.section}) ⬅️ يومي:$d | عملي:$p | تحريري:$w | المجموع: $sum\n")
+                        val isIntisab = state.maxAllowedGrade != 10 && WaadCalculator.isStudentIntisab(s.id, state.studentTags)
+                        if (isIntisab) {
+                            val wNum = g.getField("v${start + 2}").toIntOrNull()
+                            val conv = if (wNum != null) WaadCalculator.convertIntisabWrittenTo100(wNum) else null
+                            append("${idx + 1}. ${s.name} (انتساب 🏠) ⬅️ تحريري: ${wNum ?: "-"}/80 | المجموع المحوّل: ${conv ?: "-"}/100\n")
+                        } else {
+                            val d = g.getField("v$start").ifBlank { "-" }
+                            val p = g.getField("v${start + 1}").ifBlank { "-" }
+                            val w = g.getField("v${start + 2}").ifBlank { "-" }
+                            val sum = (d.toIntOrNull() ?: 0) + (p.toIntOrNull() ?: 0) + (w.toIntOrNull() ?: 0)
+                            append("${idx + 1}. ${s.name} (${s.section}) ⬅️ يومي:$d | عملي:$p | تحريري:$w | المجموع: $sum\n")
+                        }
+                    }
+                    "written_only" -> {
+                        val mIdx = monthKey.removePrefix("m").toIntOrNull()?.coerceIn(1, 4) ?: 1
+                        val start = (mIdx - 1) * 3 + 1
+                        val g = state.grades["${s.id}_$sub"] ?: SubjectGrades()
+                        val isIntisab = state.maxAllowedGrade != 10 && WaadCalculator.isStudentIntisab(s.id, state.studentTags)
+                        val wRaw = g.getField("v${start + 2}").ifBlank {
+                            if (state.maxAllowedGrade == 10) g.getField("v$start") else ""
+                        }
+                        val wNum = wRaw.toIntOrNull()
+                        if (isIntisab && wNum != null) {
+                            val conv = WaadCalculator.convertIntisabWrittenTo100(wNum)
+                            append("${idx + 1}. ${s.name} (انتساب 🏠) ⬅️ التحريري: $conv/100 ($wNum/80)\n")
+                        } else {
+                            append("${idx + 1}. ${s.name} ⬅️ التحريري: ${wRaw.ifBlank { "-" }}\n")
+                        }
                     }
                     else -> {
                         val res = calculateStudentResult(s.id, sub, state)

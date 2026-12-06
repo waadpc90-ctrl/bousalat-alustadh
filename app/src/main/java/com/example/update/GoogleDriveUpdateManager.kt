@@ -156,8 +156,13 @@ object GoogleDriveUpdateManager {
         if (context == null) return CURRENT_APP_VERSION_NAME
         return try {
             val pkgInfo = context.packageManager.getPackageInfo(context.packageName, 0)
-            normalizeVersionName(pkgInfo.versionName ?: CURRENT_APP_VERSION_NAME)
+            val pkgVer = normalizeVersionName(pkgInfo.versionName ?: CURRENT_APP_VERSION_NAME)
                 .ifBlank { CURRENT_APP_VERSION_NAME }
+            if (compareVersionNames(pkgVer, CURRENT_APP_VERSION_NAME) >= 0) {
+                pkgVer
+            } else {
+                CURRENT_APP_VERSION_NAME
+            }
         } catch (_: Exception) {
             CURRENT_APP_VERSION_NAME
         }

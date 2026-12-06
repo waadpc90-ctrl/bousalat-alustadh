@@ -13,8 +13,11 @@ import com.example.model.SubjectGrades
 import com.example.model.WaadCalculator
 import com.example.update.DriveUpdateConfig
 import com.example.update.GoogleDriveUpdateManager
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -37,7 +40,7 @@ class WaadRepository(
                 stageName = it.stageName
             )
         }
-    }
+    }.flowOn(Dispatchers.Default)
 
     val studentTagsFlow: Flow<Map<String, List<String>>> = dao.getAllStudents().map { list ->
         val map = mutableMapOf<String, List<String>>()
@@ -48,7 +51,7 @@ class WaadRepository(
             }
         }
         map
-    }
+    }.flowOn(Dispatchers.Default)
 
     val gradesFlow: Flow<Map<String, SubjectGrades>> = dao.getAllGrades().map { list ->
         list.associate { entity ->
@@ -71,11 +74,11 @@ class WaadRepository(
                 qarar = entity.qarar
             )
         }
-    }
+    }.flowOn(Dispatchers.Default)
 
     val attendanceFlow: Flow<Map<String, String>> = dao.getAllAttendance().map { list ->
         list.associate { it.key to it.status }
-    }
+    }.flowOn(Dispatchers.Default)
 
     suspend fun ensureInitialDataSeeded() {
         val seeded = prefs.getBoolean("WAAD_INITIAL_SEED_DONE", false)
@@ -770,10 +773,10 @@ class WaadRepository(
         return root.toString(2)
     }
 
-    suspend fun importFullBackupJson(jsonString: String): Pair<AppSettings, Map<String, ScheduledClass>>? {
-        return try {
+    suspend fun importFullBackupJson(jsonString: String): Pair<AppSettings, Map<String, ScheduledClass>>? = withContext(Dispatchers.IO) {
+        return@withContext try {
             val root = JSONObject(jsonString)
-            if (!root.has("students")) return null
+            if (!root.has("students")) return@withContext null
 
             val tagsMap = mutableMapOf<String, List<String>>()
             root.optJSONObject("studentTags")?.let { tObj ->
@@ -851,13 +854,14 @@ class WaadRepository(
                 }
             }
 
-            dao.clearAllStudents()
-            dao.clearAllGrades()
-            dao.clearAllAttendance()
+            dao.replaceAllDatabaseRecords(
+                students = stdEntities,
+                grades = gradeEntities,
+                attendances = attEntities
+            )
 
-            dao.insertStudents(stdEntities)
-            dao.insertGrades(gradeEntities)
-            dao.insertAttendances(attEntities)
+            // Mark initial seed as completed so sample data never overwrites or delays startup
+            prefs.edit().putBoolean("WAAD_INITIAL_SEED_DONE", true).apply()
 
             val newSettings = root.optJSONObject("settings")?.let { parseSettingsJson(it) } ?: loadSettings()
             saveSettings(newSettings)

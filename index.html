@@ -563,16 +563,16 @@
             background: #FFF;
         }
 
-        /* 5. Live Lesson Card (Exact match to DashboardScreen.kt lines 103-328) */
+        /* 5. Compact Live Lesson Strip (Exact match to DashboardScreen.kt) */
         .live-lesson-card {
-            border-radius: 24px;
+            border-radius: 18px;
             background: linear-gradient(90deg, #312E81 0%, #4C1D95 100%);
-            border: 1px solid rgba(79, 70, 229, 0.6);
-            padding: 16px;
+            border: 1px solid rgba(79, 70, 229, 0.55);
+            padding: 10px 12px;
             color: #FFF;
             display: flex;
             flex-direction: column;
-            gap: 10px;
+            gap: 6px;
         }
 
         /* 6. Stat Cards 2x2 (Exact match to DashboardScreen.kt lines 339-390 & 568-642) */
@@ -848,7 +848,11 @@
 <body>
     <div id="toast-container"></div>
     <div id="pin-lock-root"></div>
-    <div class="app-shell" id="app-root"></div>
+    <div class="app-shell" id="app-root">
+        <div id="header-root"></div>
+        <div id="screen-root"></div>
+        <div id="nav-root"></div>
+    </div>
     <div id="overlay-root"></div>
     <div id="modal-root"></div>
     <input type="file" id="restore-file-input" accept=".json" style="display:none" />
@@ -1025,8 +1029,18 @@
             return `<svg class="mat-svg" width="${sizePx}" height="${sizePx}" viewBox="0 0 24 24" fill="${color}" xmlns="http://www.w3.org/2000/svg">${p}</svg>`;
         }
 
+        // Converts an Intisab (attendance-exempt) student's written exam grade from out of 80 to out of 100.
+        function convertIntisabWrittenTo100(rawWritten) {
+            const n = parseInt(rawWritten, 10);
+            if (isNaN(n) || n <= 0) return 0;
+            if (n <= 80) {
+                return Math.min(100, Math.round((n * 100) / 80));
+            }
+            return Math.min(100, n);
+        }
+
         // Exact Iraqi Ministry Calculator (WaadCalculator.calculateResults — 100% Unified with Android WaadModels.kt)
-        function calculateResults(g, maxAllowedGrade = 100) {
+        function calculateResults(g, maxAllowedGrade = 100, isIntisab = false) {
             g = g || {};
             const failThreshold = maxAllowedGrade === 10 ? 5 : 50;
             const p = (k) => {
@@ -1045,11 +1059,13 @@
             const sum3 = (a, b, c) => (p(a) || 0) + (p(b) || 0) + (p(c) || 0);
 
             const isElementaryTen = maxAllowedGrade === 10;
-            const hasM1 = isElementaryTen ? hasField("v1") : (hasField("v1") || hasField("v2") || hasField("v3"));
-            const m1 = hasM1 ? (isElementaryTen ? (p("v1") || 0) : sum3("v1", "v2", "v3")) : 0;
+            const useIntisabWrittenScale = !!isIntisab && !isElementaryTen;
 
-            const hasM2 = isElementaryTen ? hasField("v4") : (hasField("v4") || hasField("v5") || hasField("v6"));
-            const m2 = hasM2 ? (isElementaryTen ? (p("v4") || 0) : sum3("v4", "v5", "v6")) : 0;
+            const hasM1 = isElementaryTen ? hasField("v1") : (useIntisabWrittenScale ? hasField("v3") : (hasField("v1") || hasField("v2") || hasField("v3")));
+            const m1 = hasM1 ? (isElementaryTen ? (p("v1") || 0) : (useIntisabWrittenScale ? convertIntisabWrittenTo100(p("v3") || 0) : sum3("v1", "v2", "v3"))) : 0;
+
+            const hasM2 = isElementaryTen ? hasField("v4") : (useIntisabWrittenScale ? hasField("v6") : (hasField("v4") || hasField("v5") || hasField("v6")));
+            const m2 = hasM2 ? (isElementaryTen ? (p("v4") || 0) : (useIntisabWrittenScale ? convertIntisabWrittenTo100(p("v6") || 0) : sum3("v4", "v5", "v6"))) : 0;
 
             const hasAvg1 = hasM1 || hasM2;
             const avg1 = hasAvg1 ? Math.round((m1 + m2) / (hasM1 && hasM2 ? 2 : 1)) : 0;
@@ -1057,11 +1073,11 @@
             const hasMid = hasField("mid");
             const mid = hasMid ? (p("mid") || 0) : 0;
 
-            const hasM3 = isElementaryTen ? hasField("v7") : (hasField("v7") || hasField("v8") || hasField("v9"));
-            const m3 = hasM3 ? (isElementaryTen ? (p("v7") || 0) : sum3("v7", "v8", "v9")) : 0;
+            const hasM3 = isElementaryTen ? hasField("v7") : (useIntisabWrittenScale ? hasField("v9") : (hasField("v7") || hasField("v8") || hasField("v9")));
+            const m3 = hasM3 ? (isElementaryTen ? (p("v7") || 0) : (useIntisabWrittenScale ? convertIntisabWrittenTo100(p("v9") || 0) : sum3("v7", "v8", "v9"))) : 0;
 
-            const hasM4 = isElementaryTen ? hasField("v10") : (hasField("v10") || hasField("v11") || hasField("v12"));
-            const m4 = hasM4 ? (isElementaryTen ? (p("v10") || 0) : sum3("v10", "v11", "v12")) : 0;
+            const hasM4 = isElementaryTen ? hasField("v10") : (useIntisabWrittenScale ? hasField("v12") : (hasField("v10") || hasField("v11") || hasField("v12")));
+            const m4 = hasM4 ? (isElementaryTen ? (p("v10") || 0) : (useIntisabWrittenScale ? convertIntisabWrittenTo100(p("v12") || 0) : sum3("v10", "v11", "v12"))) : 0;
 
             const hasAvg2 = hasM3 || hasM4;
             const avg2 = hasAvg2 ? Math.round((m3 + m4) / (hasM3 && hasM4 ? 2 : 1)) : 0;
@@ -1257,7 +1273,7 @@
             speedConfig: { activeIdx: 0, activeTab: "m1", activeSubFieldIdx: 0, autoAdvance: true, isFreshField: true },
             isPrintModeOpen: false,
             printConfig: {
-                templateType: "annual", // annual | monthly | attendance | blank_roster
+                templateType: "annual", // annual | monthly | written_only | attendance | blank_roster
                 monthKey: "m1",
                 colorTheme: true,
                 isLandscape: true,
@@ -1520,19 +1536,19 @@
 
             if (state.sortMode === "grade_desc") {
                 list = [...list].sort((a, b) => {
-                    const ra = calculateResults(state.grades[`${a.id}_${activeSub}`], maxG).saei;
-                    const rb = calculateResults(state.grades[`${b.id}_${activeSub}`], maxG).saei;
+                    const ra = calculateResults(state.grades[`${a.id}_${activeSub}`], maxG, isStudentIntisab(a.id, state.studentTags)).saei;
+                    const rb = calculateResults(state.grades[`${b.id}_${activeSub}`], maxG, isStudentIntisab(b.id, state.studentTags)).saei;
                     return rb - ra;
                 });
             } else if (state.sortMode === "grade_asc") {
                 list = [...list].sort((a, b) => {
-                    const ra = calculateResults(state.grades[`${a.id}_${activeSub}`], maxG).saei;
-                    const rb = calculateResults(state.grades[`${b.id}_${activeSub}`], maxG).saei;
+                    const ra = calculateResults(state.grades[`${a.id}_${activeSub}`], maxG, isStudentIntisab(a.id, state.studentTags)).saei;
+                    const rb = calculateResults(state.grades[`${b.id}_${activeSub}`], maxG, isStudentIntisab(b.id, state.studentTags)).saei;
                     return ra - rb;
                 });
             } else if (state.sortMode === "failed_only") {
                 list = list.filter(s => {
-                    const res = calculateResults(state.grades[`${s.id}_${activeSub}`], maxG);
+                    const res = calculateResults(state.grades[`${s.id}_${activeSub}`], maxG, isStudentIntisab(s.id, state.studentTags));
                     const eff = Math.min(maxG, res.saei + res.qarar);
                     const score = res.secondRoundResult !== null ? res.secondRoundResult : (res.hasFinalResult ? res.finalResult : eff);
                     return res.hasSaei && score < failThr;
@@ -1552,7 +1568,7 @@
 
             list.forEach(s => {
                 const g = state.grades[`${s.id}_${sub}`];
-                const res = calculateResults(g, maxG);
+                const res = calculateResults(g, maxG, isStudentIntisab(s.id, state.studentTags));
                 if (res.hasSaei || res.hasM1 || res.hasM2 || res.hasMid || res.hasM3 || res.hasM4) {
                     activeCount++;
                     const effSaei = Math.min(maxG, res.saei + res.qarar);
@@ -1765,11 +1781,12 @@
             </div>`;
         }
 
-        // 1. DASHBOARD SCREEN (Matching DashboardScreen.kt 100%)
+        // 1. DASHBOARD SCREEN (Matching DashboardScreen.kt 100% — Priority-ordered & Compact Live Lesson)
         function renderDashboardScreen() {
             const live = detectCurrentLiveLesson();
             const sc = live.scheduledClass;
             const stageStudents = getStageStudents();
+            const filteredStudents = state.globalSec ? stageStudents.filter(s => s.section === state.globalSec) : stageStudents;
             const stats = computeStageStats();
             const curStage = getCurrentStage();
 
@@ -1777,39 +1794,33 @@
             if (sc && sc.subject) {
                 const dObj = state.settings.structure[sc.deptIdx] || getCurrentDept();
                 const sObj = (dObj.stages && dObj.stages[sc.stageIdx]) || curStage;
-                const noteKey = buildSectionCurriculumKey(dObj.name, sObj.name, sc.section, sc.subject);
-                const secNote = state.sectionNotes[noteKey];
 
                 liveBodyHtml = `
-                    <div style="font-size:15px;font-weight:900;color:#FFF;">
-                        اسم الحصة: ${escapeHtml(live.lessonOrdinalName)} — ${escapeHtml(sc.subject)}
-                    </div>
-                    ${sc.lessonTitle ? `<div style="font-size:12px;font-weight:900;color:#FDE047;">📌 موضوع الحصة: ${escapeHtml(sc.lessonTitle)}</div>` : ''}
-                    <div style="font-size:12px;font-weight:800;color:#CBD5E1;">
-                        🏫 ${escapeHtml(dObj.name)} • ${escapeHtml(sObj.name)} • شعبة (${escapeHtml(sc.section)})
-                    </div>
-                    ${secNote && (secNote.lastTopic || secNote.homework) ? `
-                        <div style="background:rgba(0,0,0,0.26);border:1px solid rgba(16,185,129,0.4);border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:2px;">
-                            ${secNote.lastTopic ? `<div style="font-size:11px;font-weight:800;color:#E2E8F0;">📖 وصلنا إلى: ${escapeHtml(secNote.lastTopic)}</div>` : ''}
-                            ${secNote.homework ? `<div style="font-size:11px;font-weight:900;color:#6EE7B7;">📝 واجب الشعبة: ${escapeHtml(secNote.homework)}</div>` : ''}
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                        <div style="min-width:0;flex:1;">
+                            <div style="font-size:12.5px;font-weight:900;color:#FDE047;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                                ${escapeHtml(sc.subject)}${sc.lessonTitle ? ` • ${escapeHtml(sc.lessonTitle)}` : ''}
+                            </div>
+                            <div style="font-size:10px;font-weight:800;color:#CBD5E1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                                🏫 ${escapeHtml(sObj.name)} • شعبة (${escapeHtml(sc.section)})
+                            </div>
                         </div>
-                    ` : ''}
-                    <div style="display:flex;gap:8px;margin-top:4px;">
-                        <button onclick="enterLiveClass()" style="flex:1.25;height:38px;border-radius:12px;background:#10B981;color:#FFF;font-size:12px;font-weight:900;display:flex;align-items:center;justify-content:center;gap:6px;">
-                            <span>دخول الحصة 🚀</span>
-                        </button>
-                        <button onclick="switchView('schedule')" style="flex:1;height:38px;border-radius:12px;background:rgba(255,255,255,0.16);color:#FFF;font-size:12px;font-weight:900;display:flex;align-items:center;justify-content:center;gap:6px;">
-                            ${matIcon('schedule', 15, '#FFFFFF')}
-                            <span>جدول الحصص</span>
-                        </button>
+                        <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
+                            <button onclick="enterLiveClass()" style="padding:5px 10px;border-radius:9px;background:#10B981;color:#FFF;font-size:10.5px;font-weight:900;">
+                                دخول 🚀
+                            </button>
+                            <button onclick="switchView('schedule')" style="padding:5px 8px;border-radius:9px;background:rgba(255,255,255,0.14);color:#FFF;font-size:10px;font-weight:800;">
+                                الجدول 📅
+                            </button>
+                        </div>
                     </div>
                 `;
             } else {
                 liveBodyHtml = `
                     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-                        <span style="font-size:12px;font-weight:800;color:#CBD5E1;">${escapeHtml(live.lessonOrdinalName)} — غير معيّنة حالياً</span>
-                        <button onclick="switchView('schedule')" style="padding:6px 12px;border-radius:10px;background:rgba(255,255,255,0.15);color:#FFF;font-size:11px;font-weight:900;">
-                            إعداد الجدول
+                        <span style="font-size:10.5px;font-weight:800;color:#CBD5E1;">${escapeHtml(live.lessonOrdinalName)} — غير معيّنة في الجدول</span>
+                        <button onclick="switchView('schedule')" style="padding:4px 10px;border-radius:9px;background:rgba(255,255,255,0.18);color:#FFF;font-size:10px;font-weight:900;">
+                            إعداد الجدول ⚙️
                         </button>
                     </div>
                 `;
@@ -1826,100 +1837,19 @@
 
             return `
             <div class="page-container">
-                <!-- 1. Compact Live Lesson Card -->
-                <div class="live-lesson-card">
-                    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-                        <div style="display:flex;flex-direction:column;gap:2px;">
-                            <div style="display:flex;align-items:center;gap:6px;">
-                                <span style="display:inline-flex;color:#FBBF24;">${matIcon('schedule', 16, '#FBBF24')}</span>
-                                <span class="live-pulse-dot" style="background:${live.isLiveTimeWindow ? '#10B981' : '#FBBF24'};"></span>
-                                <span style="font-size:12px;font-weight:900;color:#FFFFFF;">الحصة الحالية (${escapeHtml(live.dayName)})</span>
-                            </div>
-                            <span style="font-size:10px;font-weight:800;color:#CBD5E1;">⏰ التوقيت: ${escapeHtml(live.startTime)} - ${escapeHtml(live.endTime)}</span>
-                        </div>
-                        <div style="display:flex;align-items:center;gap:6px;">
-                            <button onclick="triggerImmediateLessonAlert('${escapeHtml(live.dayName)}', ${live.lessonNum})" style="background:${state.notificationSettings.enabled ? 'rgba(16,185,129,0.25)' : 'rgba(255,255,255,0.12)'};border:1px solid ${state.notificationSettings.enabled ? '#10B981' : 'rgba(255,255,255,0.2)'};border-radius:10px;padding:4px 8px;color:${state.notificationSettings.enabled ? '#A7F3D0' : '#CBD5E1'};font-size:10px;font-weight:900;display:flex;align-items:center;gap:4px;">
-                                ${matIcon(state.notificationSettings.enabled ? 'notifications_active' : 'notifications_off', 13, 'currentColor')}
-                                <span>تنبيه</span>
-                            </button>
-                            <span style="background:#FBBF24;border-radius:10px;padding:4px 10px;color:#0F172A;font-size:11px;font-weight:900;">
-                                ${escapeHtml(live.lessonOrdinalName)}
-                            </span>
-                        </div>
-                    </div>
-                    ${liveBodyHtml}
-                </div>
-
-                <!-- 2. Active Scope Banner -->
+                <!-- 1. الأولوية الأولى: شريط اختيار المرحلة والصف (Active Scope Banner) -->
                 ${renderScopeSelectorBanner(stageStudents.length)}
 
-                <!-- 3. 2x2 Stats Cards Grid (Matching StatCard in DashboardScreen.kt lines 344-441) -->
-                <div class="stats-grid-2x2">
-                    <div class="stat-card-m3">
-                        <div class="stat-right">
-                            <div class="stat-icon-box" style="background:rgba(99,102,241,0.15);color:#6366F1;">${matIcon('groups', 24, '#6366F1')}</div>
-                            <div>
-                                <div class="stat-val" style="color:var(--text-primary);">${stats.total}</div>
-                                <div class="stat-lbl">${escapeHtml(curStage.name)}</div>
-                            </div>
+                <!-- 2. الأولوية الثانية: رصد الدرجات والتقارير (Grading & Reports Card) -->
+                <div class="card" style="display:flex;flex-direction:column;gap:10px;padding:14px;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;">
+                        <div style="display:flex;align-items:center;gap:6px;">
+                            <span style="width:9px;height:9px;border-radius:50%;background:#4F46E5;"></span>
+                            <span style="font-size:14px;font-weight:900;">رصد الدرجات والتقارير</span>
                         </div>
-                        <div class="stat-bar-left" style="background:#6366F1;"></div>
-                    </div>
-                    <div class="stat-card-m3">
-                        <div class="stat-right">
-                            <div class="stat-icon-box" style="background:rgba(16,185,129,0.15);color:#10B981;">${matIcon('trending_up', 24, '#10B981')}</div>
-                            <div>
-                                <div class="stat-val" style="color:#10B981;">${stats.rate}%</div>
-                                <div class="stat-lbl">${escapeHtml(stats.labelText)}</div>
-                            </div>
-                        </div>
-                        <div class="stat-bar-left" style="background:#10B981;"></div>
-                    </div>
-                    <div class="stat-card-m3">
-                        <div class="stat-right">
-                            <div class="stat-icon-box" style="background:rgba(59,130,246,0.15);color:#3B82F6;">${matIcon('check_circle', 24, '#3B82F6')}</div>
-                            <div>
-                                <div class="stat-val" style="color:#3B82F6;">${stats.passed}</div>
-                                <div class="stat-lbl">الناجحون</div>
-                            </div>
-                        </div>
-                        <div class="stat-bar-left" style="background:#3B82F6;"></div>
-                    </div>
-                    <div class="stat-card-m3">
-                        <div class="stat-right">
-                            <div class="stat-icon-box" style="background:rgba(244,63,94,0.15);color:#F43F5E;">${matIcon('warning', 24, '#F43F5E')}</div>
-                            <div>
-                                <div class="stat-val" style="color:#F43F5E;">${stats.failed}</div>
-                                <div class="stat-lbl">المكملون / الراسبون</div>
-                            </div>
-                        </div>
-                        <div class="stat-bar-left" style="background:#F43F5E;"></div>
-                    </div>
-                </div>
-
-                <!-- 4. Action Gradient Cards (Random Dice & Top Certificates) -->
-                <div class="action-grid-2">
-                    <button class="grad-action-btn" style="background:linear-gradient(90deg,#7C3AED,#4F46E5);" onclick="openRandomStudentModal()">
-                        <span style="display:flex;align-items:center;gap:8px;">
-                            ${matIcon('casino', 22, '#FFFFFF')}
-                            <span>قرعة عشوائية</span>
+                        <span style="font-size:11px;font-weight:800;color:#6366F1;">
+                            ${state.globalSec ? `شعبة ${escapeHtml(state.globalSec)} (${filteredStudents.length} طالب)` : `كل الشعب (${filteredStudents.length} طالب)`}
                         </span>
-                        <span style="opacity:0.75;display:inline-flex;">${matIcon('arrow_back', 16, '#FFFFFF')}</span>
-                    </button>
-                    <button class="grad-action-btn" style="background:linear-gradient(90deg,#F59E0B,#EA580C);" onclick="openTopCertificatesModal()">
-                        <span style="display:flex;align-items:center;gap:8px;">
-                            ${matIcon('emoji_events', 22, '#FFFFFF')}
-                            <span>شهادات الأوائل</span>
-                        </span>
-                        <span style="opacity:0.75;display:inline-flex;">${matIcon('arrow_back', 16, '#FFFFFF')}</span>
-                    </button>
-                </div>
-
-                <!-- 5. Grading & Reports Card -->
-                <div class="card" style="display:flex;flex-direction:column;gap:12px;">
-                    <div style="display:flex;align-items:center;gap:8px;">
-                        <span style="width:10px;height:10px;border-radius:50%;background:#4F46E5;"></span>
-                        <span style="font-size:14px;font-weight:900;">رصد الدرجات والتقارير</span>
                     </div>
                     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
                         <div class="scope-select-wrap">
@@ -1936,19 +1866,102 @@
                         </div>
                     </div>
                     <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
-                        <button onclick="openSpeedGradingMode()" style="height:48px;border-radius:14px;background:#4F46E5;color:#FFF;font-size:13px;font-weight:900;display:flex;align-items:center;justify-content:center;gap:6px;">
+                        <button onclick="openSpeedGradingMode()" style="height:46px;border-radius:14px;background:#4F46E5;color:#FFF;font-size:13px;font-weight:900;display:flex;align-items:center;justify-content:center;gap:6px;">
                             ${matIcon('edit', 16, '#FFFFFF')}
                             <span>رصد</span>
                         </button>
-                        <button onclick="openOfficialPrintMode('annual')" style="height:48px;border-radius:14px;background:#3B82F6;color:#FFF;font-size:13px;font-weight:900;display:flex;align-items:center;justify-content:center;gap:6px;">
+                        <button onclick="openOfficialPrintMode('annual')" style="height:46px;border-radius:14px;background:#3B82F6;color:#FFF;font-size:13px;font-weight:900;display:flex;align-items:center;justify-content:center;gap:6px;">
                             ${matIcon('print', 16, '#FFFFFF')}
                             <span>طباعة</span>
                         </button>
-                        <button onclick="exportCurrentGradesExcel()" style="height:48px;border-radius:14px;background:#059669;color:#FFF;font-size:13px;font-weight:900;display:flex;align-items:center;justify-content:center;gap:6px;">
+                        <button onclick="exportCurrentGradesExcel()" style="height:46px;border-radius:14px;background:#059669;color:#FFF;font-size:13px;font-weight:900;display:flex;align-items:center;justify-content:center;gap:6px;">
                             ${matIcon('table_chart', 16, '#FFFFFF')}
                             <span>إكسل</span>
                         </button>
                     </div>
+                </div>
+
+                <!-- 3. الأولوية الثالثة: إحصائيات الصف ونسب النجاح (2x2 Stats Cards Grid) -->
+                <div class="stats-grid-2x2">
+                    <div class="stat-card-m3">
+                        <div class="stat-right">
+                            <div class="stat-icon-box" style="background:rgba(99,102,241,0.15);color:#6366F1;">${matIcon('groups', 22, '#6366F1')}</div>
+                            <div>
+                                <div class="stat-val" style="color:var(--text-primary);">${stats.total}</div>
+                                <div class="stat-lbl">${escapeHtml(curStage.name)}</div>
+                            </div>
+                        </div>
+                        <div class="stat-bar-left" style="background:#6366F1;"></div>
+                    </div>
+                    <div class="stat-card-m3">
+                        <div class="stat-right">
+                            <div class="stat-icon-box" style="background:rgba(16,185,129,0.15);color:#10B981;">${matIcon('trending_up', 22, '#10B981')}</div>
+                            <div>
+                                <div class="stat-val" style="color:#10B981;">${stats.rate}%</div>
+                                <div class="stat-lbl">${escapeHtml(stats.labelText)}</div>
+                            </div>
+                        </div>
+                        <div class="stat-bar-left" style="background:#10B981;"></div>
+                    </div>
+                    <div class="stat-card-m3">
+                        <div class="stat-right">
+                            <div class="stat-icon-box" style="background:rgba(59,130,246,0.15);color:#3B82F6;">${matIcon('check_circle', 22, '#3B82F6')}</div>
+                            <div>
+                                <div class="stat-val" style="color:#3B82F6;">${stats.passed}</div>
+                                <div class="stat-lbl">الناجحون</div>
+                            </div>
+                        </div>
+                        <div class="stat-bar-left" style="background:#3B82F6;"></div>
+                    </div>
+                    <div class="stat-card-m3">
+                        <div class="stat-right">
+                            <div class="stat-icon-box" style="background:rgba(244,63,94,0.15);color:#F43F5E;">${matIcon('warning', 22, '#F43F5E')}</div>
+                            <div>
+                                <div class="stat-val" style="color:#F43F5E;">${stats.failed}</div>
+                                <div class="stat-lbl">المكملون / الراسبون</div>
+                            </div>
+                        </div>
+                        <div class="stat-bar-left" style="background:#F43F5E;"></div>
+                    </div>
+                </div>
+
+                <!-- 4. الأولوية الرابعة: خانة الحصة الحالية بحجم مدمج ومصغر (Compact Live Lesson Strip) -->
+                <div class="live-lesson-card">
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                        <div style="display:flex;align-items:center;gap:5px;min-width:0;flex:1;">
+                            <span style="display:inline-flex;color:#FBBF24;">${matIcon('schedule', 15, '#FBBF24')}</span>
+                            <span style="font-size:11.5px;font-weight:900;color:#FFFFFF;white-space:nowrap;">الحصة الحالية (${escapeHtml(live.dayName)})</span>
+                            <span style="font-size:10px;font-weight:800;color:#CBD5E1;white-space:nowrap;">• ${escapeHtml(live.startTime)}-${escapeHtml(live.endTime)}</span>
+                        </div>
+                        <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
+                            <button onclick="triggerImmediateLessonAlert('${escapeHtml(live.dayName)}', ${live.lessonNum})" style="background:${state.notificationSettings.enabled ? 'rgba(16,185,129,0.25)' : 'rgba(255,255,255,0.12)'};border:1px solid ${state.notificationSettings.enabled ? '#10B981' : 'rgba(255,255,255,0.2)'};border-radius:99px;padding:2px 7px;color:${state.notificationSettings.enabled ? '#A7F3D0' : '#CBD5E1'};font-size:9.5px;font-weight:900;display:flex;align-items:center;gap:3px;">
+                                ${matIcon(state.notificationSettings.enabled ? 'notifications_active' : 'notifications_off', 12, 'currentColor')}
+                                <span>تنبيه</span>
+                            </button>
+                            <span style="background:#FBBF24;border-radius:8px;padding:2px 7px;color:#0F172A;font-size:10px;font-weight:900;">
+                                ${escapeHtml(live.lessonOrdinalName)}
+                            </span>
+                        </div>
+                    </div>
+                    ${liveBodyHtml}
+                </div>
+
+                <!-- 5. الأولوية الخامسة: الأدوات التفاعلية (Random Dice & Top Certificates) -->
+                <div class="action-grid-2">
+                    <button class="grad-action-btn" style="background:linear-gradient(90deg,#7C3AED,#4F46E5);height:48px;border-radius:16px;" onclick="openRandomStudentModal()">
+                        <span style="display:flex;align-items:center;gap:6px;">
+                            ${matIcon('casino', 19, '#FFFFFF')}
+                            <span>قرعة عشوائية</span>
+                        </span>
+                        <span style="opacity:0.75;display:inline-flex;">${matIcon('arrow_back', 15, '#FFFFFF')}</span>
+                    </button>
+                    <button class="grad-action-btn" style="background:linear-gradient(90deg,#F59E0B,#EA580C);height:48px;border-radius:16px;" onclick="openTopCertificatesModal()">
+                        <span style="display:flex;align-items:center;gap:6px;">
+                            ${matIcon('emoji_events', 19, '#FFFFFF')}
+                            <span>شهادات الأوائل</span>
+                        </span>
+                        <span style="opacity:0.75;display:inline-flex;">${matIcon('arrow_back', 15, '#FFFFFF')}</span>
+                    </button>
                 </div>
             </div>`;
         }
@@ -1990,11 +2003,7 @@
                 ["failed_only", "الراسبون / المكملون"]
             ].map(([k, lbl]) => `<option value="${k}" ${state.sortMode === k ? "selected" : ""}>${lbl}</option>`).join("");
 
-            const studentCardsHtml = filtered.length === 0 ? `
-                <div class="card" style="text-align:center;padding:34px 16px;color:var(--text-muted);font-weight:800;">
-                    لا يوجد طلاب مطابقون للبحث في هذا الصف.
-                </div>
-            ` : filtered.map((std, idx) => {
+            function buildSingleStudentRowCardHtml(std, idx) {
                 const isSelectedForDelete = state.selectedStudentIdsForDelete.includes(std.id);
                 const missingHw = state.missingHomework[`${std.id}_${activeSub}`] || 0;
                 const isIntisab = isStudentIntisab(std.id, state.studentTags);
@@ -2055,7 +2064,21 @@
                         </button>
                     </div>
                 </div>`;
-            }).join("");
+            }
+
+            const INITIAL_BATCH = 35;
+            const firstBatch = filtered.slice(0, INITIAL_BATCH);
+            const studentCardsHtml = filtered.length === 0 ? `
+                <div class="card" style="text-align:center;padding:34px 16px;color:var(--text-muted);font-weight:800;">
+                    لا يوجد طلاب مطابقون للبحث في هذا الصف.
+                </div>
+            ` : firstBatch.map((std, idx) => buildSingleStudentRowCardHtml(std, idx)).join("");
+
+            if (filtered.length > INITIAL_BATCH) {
+                scheduleProgressiveBatchRender("students-list-cards-container", filtered, INITIAL_BATCH, buildSingleStudentRowCardHtml);
+            } else {
+                cancelProgressiveBatchRender();
+            }
 
             return `
             <div class="page-container">
@@ -2125,7 +2148,7 @@
                 </div>
 
                 <!-- Student Rows List -->
-                <div style="display:flex;flex-direction:column;gap:8px;">
+                <div id="students-list-cards-container" style="display:flex;flex-direction:column;gap:8px;">
                     ${studentCardsHtml}
                 </div>
             </div>`;
@@ -2263,23 +2286,49 @@
             return out;
         }
 
+        let _attendanceTotalsCache = null;
+        let _attendanceTotalsRef = null;
+        let _attendanceTotalsSize = -1;
+
+        function getIndexedAttendanceTotals() {
+            const att = state.attendance || {};
+            const keys = Object.keys(att);
+            if (_attendanceTotalsCache && _attendanceTotalsRef === att && _attendanceTotalsSize === keys.length) {
+                return _attendanceTotalsCache;
+            }
+            const map = Object.create(null);
+            for (let i = 0; i < keys.length; i++) {
+                const k = keys[i];
+                const sep = k.lastIndexOf("_");
+                if (sep <= 0) continue;
+                const stdId = k.substring(0, sep);
+                const st = att[k];
+                let entry = map[stdId];
+                if (!entry) {
+                    entry = { present: 0, absent: 0, excused: 0, intisab: 0 };
+                    map[stdId] = entry;
+                }
+                if (entry[st] !== undefined) entry[st]++;
+            }
+            _attendanceTotalsCache = map;
+            _attendanceTotalsRef = att;
+            _attendanceTotalsSize = keys.length;
+            return map;
+        }
+
+        function invalidateAttendanceTotalsCache() {
+            _attendanceTotalsCache = null;
+        }
+
         function countStudentTotalAbsences(studentId) {
             if (isStudentIntisab(studentId, state.studentTags)) return 0;
-            const prefix = `${studentId}_`;
-            let c = 0;
-            for (const k in state.attendance) {
-                if (k.startsWith(prefix) && state.attendance[k] === "absent") c++;
-            }
-            return c;
+            const totals = getIndexedAttendanceTotals()[studentId];
+            return totals ? totals.absent : 0;
         }
 
         function countStudentTotalStatus(studentId, targetSt) {
-            const prefix = `${studentId}_`;
-            let c = 0;
-            for (const k in state.attendance) {
-                if (k.startsWith(prefix) && state.attendance[k] === targetSt) c++;
-            }
-            return c;
+            const totals = getIndexedAttendanceTotals()[studentId];
+            return totals && totals[targetSt] !== undefined ? totals[targetSt] : 0;
         }
 
         // 4. ATTENDANCE SCREEN (Matching AttendanceScreen in AttendanceAndScheduleScreen.kt 100%)
@@ -2391,14 +2440,7 @@
                 return `<button onclick="setAttendanceFilter('${fKey}')" style="border-radius:10px;padding:6px 10px;font-size:11px;font-weight:900;white-space:nowrap;background:${sel ? fCol : 'var(--bg-sub)'};border:1px solid ${sel ? fCol : 'var(--border-color)'};color:${sel ? '#FFF' : 'var(--text-primary)'};">${escapeHtml(fLbl)}</button>`;
             }).join("");
 
-            const studentCardsHtml = displayedStudents.length === 0 ? `
-                <div class="card" style="text-align:center;padding:28px 16px;color:var(--text-muted);font-weight:900;">
-                    ${state.attendanceFilter === "absent" ? "🎉 لا يوجد أي طالب غائب في هذا اليوم!" :
-                      state.attendanceFilter === "intisab" ? "🏠 لا يوجد طلاب انتساب مسجلون في هذه الشعبة حالياً (يمكنك الضغط على زر [انتساب 🏠] أمام أي طالب لتحديده)" :
-                      state.attendanceFilter === "warnings" ? "✅ لا يوجد طلاب متجاوزون لحد الإنذار في هذه الشعبة" :
-                      "لا يوجد طلاب مطابقون للبحث في هذا النطاق"}
-                </div>
-            ` : displayedStudents.map((std, idx) => {
+            function buildSingleAttendanceCardHtml(std, idx) {
                 const curStatus = effectiveStatuses[std.id] || "present";
                 const isTaggedInt = isStudentIntisab(std.id, state.studentTags);
                 const isIntEffective = isTaggedInt || curStatus === "intisab";
@@ -2505,7 +2547,24 @@
                         </button>
                     ` : ''}
                 </div>`;
-            }).join("");
+            }
+
+            const ATT_INITIAL_BATCH = 35;
+            const firstAttBatch = displayedStudents.slice(0, ATT_INITIAL_BATCH);
+            const studentCardsHtml = displayedStudents.length === 0 ? `
+                <div class="card" style="text-align:center;padding:28px 16px;color:var(--text-muted);font-weight:900;">
+                    ${state.attendanceFilter === "absent" ? "🎉 لا يوجد أي طالب غائب في هذا اليوم!" :
+                      state.attendanceFilter === "intisab" ? "🏠 لا يوجد طلاب انتساب مسجلون في هذه الشعبة حالياً (يمكنك الضغط على زر [انتساب 🏠] أمام أي طالب لتحديده)" :
+                      state.attendanceFilter === "warnings" ? "✅ لا يوجد طلاب متجاوزون لحد الإنذار في هذه الشعبة" :
+                      "لا يوجد طلاب مطابقون للبحث في هذا النطاق"}
+                </div>
+            ` : firstAttBatch.map((std, idx) => buildSingleAttendanceCardHtml(std, idx)).join("");
+
+            if (displayedStudents.length > ATT_INITIAL_BATCH) {
+                scheduleProgressiveBatchRender("attendance-cards-container", displayedStudents, ATT_INITIAL_BATCH, buildSingleAttendanceCardHtml);
+            } else {
+                cancelProgressiveBatchRender();
+            }
 
             const totCount = Math.max(1, baseStudents.length);
             const presPct = Math.round((presentCount / totCount) * 100);
@@ -2621,7 +2680,7 @@
                 </div>
 
                 <!-- 6. Student Attendance Cards List -->
-                <div style="display:flex;flex-direction:column;gap:10px;">
+                <div id="attendance-cards-container" style="display:flex;flex-direction:column;gap:10px;">
                     ${studentCardsHtml}
                 </div>
             </div>`;
@@ -3181,16 +3240,19 @@
                 </div>`;
             }
 
+            const isCurrentIntisab = maxG !== 10 && isStudentIntisab(currentStudent.id, state.studentTags);
             const gKey = `${currentStudent.id}_${activeSub}`;
             const stdGrades = state.grades[gKey] || {};
-            const calcRes = calculateResults(stdGrades, maxG);
+            const calcRes = calculateResults(stdGrades, maxG, isCurrentIntisab);
             const mIdx = parseInt(activeTab.replace("m", ""), 10) || 1;
             const startFieldNum = (mIdx - 1) * 3 + 1;
             const v1Str = (stdGrades[`v${startFieldNum}`] || "").toString();
             const v2Str = (stdGrades[`v${startFieldNum + 1}`] || "").toString();
             const v3Str = (stdGrades[`v${startFieldNum + 2}`] || "").toString();
-            const hasAnyInActiveMonth = !!(v1Str || v2Str || v3Str);
-            const liveMonthSum = (parseInt(v1Str, 10) || 0) + (parseInt(v2Str, 10) || 0) + (parseInt(v3Str, 10) || 0);
+            const hasAnyInActiveMonth = isCurrentIntisab ? !!v3Str : !!(v1Str || v2Str || v3Str);
+            const liveMonthSum = isCurrentIntisab
+                ? (v3Str ? convertIntisabWrittenTo100(parseInt(v3Str, 10)) : 0)
+                : ((parseInt(v1Str, 10) || 0) + (parseInt(v2Str, 10) || 0) + (parseInt(v3Str, 10) || 0));
             const displayTabTotal = isMonthlyTab ? liveMonthSum : (parseInt(stdGrades[activeTab] || "0", 10) || 0);
             const isPassingTab = displayTabTotal >= failThr;
 
@@ -3210,44 +3272,64 @@
 
             let fieldsSectionHtml = "";
             if (isMonthlyTab) {
-                const subFields = [
-                    [0, "يومي", skyAccent],
-                    [1, "عملي", violetAccent],
-                    [2, "تحريري", amberAccent]
-                ];
-                const boxesHtml = subFields.map(([i, fLabel, fAccent]) => {
-                    const fName = `v${startFieldNum + i}`;
-                    const curVal = (stdGrades[fName] || "").toString();
-                    const isTarget = activeSubFieldIdx === i;
-                    return `
-                    <div onclick="updateSpeedConfig(null, null, ${i})" style="border-radius:14px;background:${isTarget ? `${fAccent}18` : 'var(--bg-sub)'};border:${isTarget ? `2.2px solid ${fAccent}` : '1.4px solid var(--border-color)'};padding:8px;text-align:center;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;">
-                        <div style="display:flex;align-items:center;justify-content:space-between;width:100%;">
-                            <span style="width:18px;height:18px;border-radius:50%;background:${isTarget ? fAccent : 'var(--border-color)'};color:#FFF;font-size:10px;font-weight:900;display:flex;align-items:center;justify-content:center;">${i + 1}</span>
-                            <span style="font-size:12px;font-weight:900;color:${isTarget ? fAccent : 'var(--text-secondary)'};">${fLabel}</span>
-                            <span style="width:14px;"></span>
+                if (isCurrentIntisab) {
+                    const totCol = isPassingTab ? "#10B981" : "#F43F5E";
+                    fieldsSectionHtml = `
+                        <div style="display:grid;grid-template-columns:1.1fr 1fr;gap:8px;width:100%;">
+                            <div onclick="updateSpeedConfig(null, null, 2)" style="border-radius:14px;background:${amberAccent}18;border:2.2px solid ${amberAccent};padding:10px;text-align:center;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;">
+                                <div style="font-size:12px;font-weight:900;color:${amberAccent};">التحريري (من 80)</div>
+                                <div style="width:100%;height:1px;background:${amberAccent};opacity:0.35;"></div>
+                                <div style="font-size:24px;font-weight:900;color:var(--text-primary);">${escapeHtml(v3Str || "-")}</div>
+                                <div style="font-size:10px;font-weight:900;color:#8B5CF6;">اليومي: معفي 🏠</div>
+                            </div>
+                            <div style="border-radius:14px;background:${totCol}18;border:2px solid ${totCol};padding:10px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:4px;">
+                                <div style="font-size:11px;font-weight:900;color:${totCol};">الدرجة المحوّلة (من 100)</div>
+                                <div style="width:100%;height:1px;background:${totCol};opacity:0.35;"></div>
+                                <div style="font-size:22px;font-weight:900;color:${totCol};">${hasAnyInActiveMonth ? `${liveMonthSum} / 100` : "- / 100"}</div>
+                                <div style="font-size:9px;font-weight:800;color:var(--text-muted);">تحويل تلقائي (× 100 ÷ 80)</div>
+                            </div>
                         </div>
-                        <div style="width:100%;height:1px;background:${isTarget ? fAccent : 'var(--border-color)'};opacity:0.4;"></div>
-                        <div style="font-size:22px;font-weight:900;color:${curVal ? 'var(--text-primary)' : 'var(--text-muted)'};">${escapeHtml(curVal || "-")}</div>
-                    </div>`;
-                }).join("");
+                    `;
+                } else {
+                    const subFields = [
+                        [0, "يومي", skyAccent],
+                        [1, "عملي", violetAccent],
+                        [2, "تحريري", amberAccent]
+                    ];
+                    const boxesHtml = subFields.map(([i, fLabel, fAccent]) => {
+                        const fName = `v${startFieldNum + i}`;
+                        const curVal = (stdGrades[fName] || "").toString();
+                        const isTarget = activeSubFieldIdx === i;
+                        return `
+                        <div onclick="updateSpeedConfig(null, null, ${i})" style="border-radius:14px;background:${isTarget ? `${fAccent}18` : 'var(--bg-sub)'};border:${isTarget ? `2.2px solid ${fAccent}` : '1.4px solid var(--border-color)'};padding:8px;text-align:center;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;">
+                            <div style="display:flex;align-items:center;justify-content:space-between;width:100%;">
+                                <span style="width:18px;height:18px;border-radius:50%;background:${isTarget ? fAccent : 'var(--border-color)'};color:#FFF;font-size:10px;font-weight:900;display:flex;align-items:center;justify-content:center;">${i + 1}</span>
+                                <span style="font-size:12px;font-weight:900;color:${isTarget ? fAccent : 'var(--text-secondary)'};">${fLabel}</span>
+                                <span style="width:14px;"></span>
+                            </div>
+                            <div style="width:100%;height:1px;background:${isTarget ? fAccent : 'var(--border-color)'};opacity:0.4;"></div>
+                            <div style="font-size:22px;font-weight:900;color:${curVal ? 'var(--text-primary)' : 'var(--text-muted)'};">${escapeHtml(curVal || "-")}</div>
+                        </div>`;
+                    }).join("");
 
-                const totCol = isPassingTab ? "#10B981" : "#F43F5E";
-                fieldsSectionHtml = `
-                    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%;">
-                        ${boxesHtml}
-                    </div>
-                    <div style="width:100%;border-radius:12px;background:${totCol}1A;border:1.8px solid ${totCol};padding:7px 12px;display:flex;align-items:center;justify-content:space-between;">
-                        <div style="display:flex;align-items:center;gap:8px;">
-                            <span style="font-size:13px;font-weight:900;">مجموع الشهر:</span>
-                            <button onclick="toggleSpeedAutoAdvance()" style="border-radius:8px;padding:3px 8px;font-size:10px;font-weight:800;background:${cfg.autoAdvance ? 'rgba(99,102,241,0.15)' : 'rgba(148,163,184,0.15)'};border:1px solid ${cfg.autoAdvance ? '#6366F1' : '#94A3B8'};color:${cfg.autoAdvance ? '#6366F1' : '#94A3B8'};">
-                                ${cfg.autoAdvance ? 'انتقال تلقائي: مفعل ✓' : 'انتقال تلقائي: متوقف'}
-                            </button>
+                    const totCol = isPassingTab ? "#10B981" : "#F43F5E";
+                    fieldsSectionHtml = `
+                        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%;">
+                            ${boxesHtml}
                         </div>
-                        <span style="border-radius:9px;background:var(--bg-card);border:1.5px solid ${totCol};padding:3px 14px;font-size:17px;font-weight:900;color:${totCol};">
-                            ${hasAnyInActiveMonth ? liveMonthSum : 0} / ${maxG}
-                        </span>
-                    </div>
-                `;
+                        <div style="width:100%;border-radius:12px;background:${totCol}1A;border:1.8px solid ${totCol};padding:7px 12px;display:flex;align-items:center;justify-content:space-between;">
+                            <div style="display:flex;align-items:center;gap:8px;">
+                                <span style="font-size:13px;font-weight:900;">مجموع الشهر:</span>
+                                <button onclick="toggleSpeedAutoAdvance()" style="border-radius:8px;padding:3px 8px;font-size:10px;font-weight:800;background:${cfg.autoAdvance ? 'rgba(99,102,241,0.15)' : 'rgba(148,163,184,0.15)'};border:1px solid ${cfg.autoAdvance ? '#6366F1' : '#94A3B8'};color:${cfg.autoAdvance ? '#6366F1' : '#94A3B8'};">
+                                    ${cfg.autoAdvance ? 'انتقال تلقائي: مفعل ✓' : 'انتقال تلقائي: متوقف'}
+                                </button>
+                            </div>
+                            <span style="border-radius:9px;background:var(--bg-card);border:1.5px solid ${totCol};padding:3px 14px;font-size:17px;font-weight:900;color:${totCol};">
+                                ${hasAnyInActiveMonth ? liveMonthSum : 0} / ${maxG}
+                            </span>
+                        </div>
+                    `;
+                }
             } else {
                 const examField = activeTab.startsWith("m") ? `v${startFieldNum}` : activeTab;
                 const examTitle = activeTab === "mid" ? "درجة امتحان نصف السنة" :
@@ -3272,10 +3354,11 @@
                 `;
             }
 
-            const isLastFieldInStudent = !isMonthlyTab || activeSubFieldIdx === 2;
+            const isLastFieldInStudent = !isMonthlyTab || isCurrentIntisab || activeSubFieldIdx === 2;
             const nextStepLabel = isMonthlyTab
-                ? (activeSubFieldIdx === 0 ? "تثبيت اليومي ⬅️ الانتقال للعملي" :
-                   (activeSubFieldIdx === 1 ? "تثبيت العملي ⬅️ الانتقال للتحريري" : "تثبيت التحريري ⬅️ الطالب التالي ✅"))
+                ? (isCurrentIntisab ? "تثبيت التحريري (80 ⬅️ 100) ⬅️ الطالب التالي ✅" :
+                   (activeSubFieldIdx === 0 ? "تثبيت اليومي ⬅️ الانتقال للعملي" :
+                   (activeSubFieldIdx === 1 ? "تثبيت العملي ⬅️ الانتقال للتحريري" : "تثبيت التحريري ⬅️ الطالب التالي ✅")))
                 : "تثبيت الدرجة ⬅️ الطالب التالي ✅";
 
             const digitBtn = (d) => `
@@ -3306,7 +3389,10 @@
                                 </div>
                                 <div style="min-width:0;flex:1;">
                                     <div style="font-size:16px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(currentStudent.name)}</div>
-                                    <div style="font-size:11px;font-weight:800;color:#6366F1;">شعبة (${escapeHtml(currentStudent.section)})</div>
+                                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                                        <span style="font-size:11px;font-weight:800;color:#6366F1;">شعبة (${escapeHtml(currentStudent.section)})</span>
+                                        ${isCurrentIntisab ? `<span style="background:#7C3AED;color:#FFF;border-radius:6px;padding:1px 6px;font-size:10px;font-weight:900;">🏠 انتساب (من 80 ⬅️ 100)</span>` : ''}
+                                    </div>
                                 </div>
                             </div>
                             <div style="display:flex;align-items:center;gap:6px;">
@@ -3398,22 +3484,36 @@
 
             let sortedStudents = [...baseStudents];
             if (pCfg.sortOrder === "top_score") {
-                sortedStudents.sort((a, b) => {
-                    const ra = calculateResults(state.grades[`${a.id}_${activeSub}`], maxG);
-                    const rb = calculateResults(state.grades[`${b.id}_${activeSub}`], maxG);
-                    const sa = ra.secondRoundResult !== null ? ra.secondRoundResult : (ra.hasFinalResult ? ra.finalResult : Math.min(maxG, ra.saei + ra.qarar));
-                    const sb = rb.secondRoundResult !== null ? rb.secondRoundResult : (rb.hasFinalResult ? rb.finalResult : Math.min(maxG, rb.saei + rb.qarar));
-                    return sb - sa;
-                });
+                if (pCfg.templateType === "written_only") {
+                    const mIdxSort = Math.max(1, Math.min(4, parseInt(pCfg.monthKey.replace("m", ""), 10) || 1));
+                    const startFieldSort = (mIdxSort - 1) * 3 + 1;
+                    sortedStudents.sort((a, b) => {
+                        const ga = state.grades[`${a.id}_${activeSub}`] || {};
+                        const gb = state.grades[`${b.id}_${activeSub}`] || {};
+                        const rawA = (ga[`v${startFieldSort + 2}`] || "").toString().trim() || (maxG === 10 ? (ga[`v${startFieldSort}`] || "").toString().trim() : "");
+                        const rawB = (gb[`v${startFieldSort + 2}`] || "").toString().trim() || (maxG === 10 ? (gb[`v${startFieldSort}`] || "").toString().trim() : "");
+                        const sa = rawA !== "" && !isNaN(parseInt(rawA, 10)) ? parseInt(rawA, 10) : -1;
+                        const sb = rawB !== "" && !isNaN(parseInt(rawB, 10)) ? parseInt(rawB, 10) : -1;
+                        return sb - sa;
+                    });
+                } else {
+                    sortedStudents.sort((a, b) => {
+                        const ra = calculateResults(state.grades[`${a.id}_${activeSub}`], maxG, isStudentIntisab(a.id, state.studentTags));
+                        const rb = calculateResults(state.grades[`${b.id}_${activeSub}`], maxG, isStudentIntisab(b.id, state.studentTags));
+                        const sa = ra.secondRoundResult !== null ? ra.secondRoundResult : (ra.hasFinalResult ? ra.finalResult : Math.min(maxG, ra.saei + ra.qarar));
+                        const sb = rb.secondRoundResult !== null ? rb.secondRoundResult : (rb.hasFinalResult ? rb.finalResult : Math.min(maxG, rb.saei + rb.qarar));
+                        return sb - sa;
+                    });
+                }
             } else if (pCfg.sortOrder === "passed_only") {
                 sortedStudents = sortedStudents.filter(s => {
-                    const r = calculateResults(state.grades[`${s.id}_${activeSub}`], maxG);
+                    const r = calculateResults(state.grades[`${s.id}_${activeSub}`], maxG, isStudentIntisab(s.id, state.studentTags));
                     const sc = r.secondRoundResult !== null ? r.secondRoundResult : (r.hasFinalResult ? r.finalResult : Math.min(maxG, r.saei + r.qarar));
                     return r.hasSaei && sc >= failThr;
                 });
             } else if (pCfg.sortOrder === "failed_only") {
                 sortedStudents = sortedStudents.filter(s => {
-                    const r = calculateResults(state.grades[`${s.id}_${activeSub}`], maxG);
+                    const r = calculateResults(state.grades[`${s.id}_${activeSub}`], maxG, isStudentIntisab(s.id, state.studentTags));
                     const sc = r.secondRoundResult !== null ? r.secondRoundResult : (r.hasFinalResult ? r.finalResult : Math.min(maxG, r.saei + r.qarar));
                     return r.hasSaei && sc < failThr;
                 });
@@ -3421,10 +3521,12 @@
                 sortedStudents.sort((a, b) => a.name.localeCompare(b.name, "ar"));
             }
 
+            const mLabels = { m1: "الفصل الأول - الشهر الأول", m2: "الفصل الأول - الشهر الثاني", m3: "الفصل الثاني - الشهر الأول", m4: "الفصل الثاني - الشهر الثاني" };
             let reportTitle = "سجل درجات الطلاب السنوي الشامل";
             if (pCfg.templateType === "monthly") {
-                const mLabels = { m1: "الفصل الأول - الشهر الأول", m2: "الفصل الأول - الشهر الثاني", m3: "الفصل الثاني - الشهر الأول", m4: "الفصل الثاني - الشهر الثاني" };
                 reportTitle = `سجل المتابعة اليومي والشهري التفصيلي (${mLabels[pCfg.monthKey] || "المتابعة الشهرية"})`;
+            } else if (pCfg.templateType === "written_only") {
+                reportTitle = `كشف أسماء الطلاب ودرجات الامتحان التحريري (${mLabels[pCfg.monthKey] || "المتابعة الشهرية"})`;
             } else if (pCfg.templateType === "attendance") {
                 reportTitle = "سجل الحضور والغياب والإنذارات الوزاري الرسمي";
             } else if (pCfg.templateType === "blank_roster") {
@@ -3441,13 +3543,14 @@
                 const startField = (mIdx - 1) * 3 + 1;
                 const rows = sortedStudents.map((std, idx) => {
                     const g = state.grades[`${std.id}_${activeSub}`] || {};
-                    const vD = g[`v${startField}`] ? parseInt(g[`v${startField}`], 10) : null;
-                    const vP = g[`v${startField + 1}`] ? parseInt(g[`v${startField + 1}`], 10) : null;
+                    const isIntisab = maxG !== 10 && isStudentIntisab(std.id, state.studentTags);
+                    const vD = (!isIntisab && g[`v${startField}`]) ? parseInt(g[`v${startField}`], 10) : null;
+                    const vP = (!isIntisab && g[`v${startField + 1}`]) ? parseInt(g[`v${startField + 1}`], 10) : null;
                     const vW = g[`v${startField + 2}`] ? parseInt(g[`v${startField + 2}`], 10) : null;
-                    const hasAny = vD !== null || vP !== null || vW !== null;
-                    const sum = (vD || 0) + (vP || 0) + (vW || 0);
+                    const hasAny = isIntisab ? (vW !== null) : (vD !== null || vP !== null || vW !== null);
+                    const sum = isIntisab ? (vW !== null ? convertIntisabWrittenTo100(vW) : 0) : ((vD || 0) + (vP || 0) + (vW || 0));
                     const hwMiss = state.missingHomework[`${std.id}_${activeSub}`] || 0;
-                    const absCount = countStudentTotalAbsences(std.id);
+                    const absCount = isIntisab ? 0 : countStudentTotalAbsences(std.id);
                     let evalLabel = "-";
                     if (hasAny) {
                         if (sum >= Math.floor(maxG * 0.9)) evalLabel = "امتياز 🌟";
@@ -3460,14 +3563,14 @@
                     return `
                     <tr style="background:${pCfg.colorTheme && idx % 2 === 1 ? '#F8FAFC' : '#FFF'};">
                         <td>${idx + 1}</td>
-                        <td style="text-align:right;font-weight:900;">${escapeHtml(std.name)}</td>
+                        <td style="text-align:right;font-weight:900;">${escapeHtml(std.name)}${isIntisab ? ' (انتساب)' : ''}</td>
                         <td>${escapeHtml(std.section)}</td>
-                        <td>${vD !== null ? vD : '-'}</td>
-                        <td>${vP !== null ? vP : '-'}</td>
-                        <td>${vW !== null ? vW : '-'}</td>
+                        <td>${isIntisab ? 'معفي 🏠' : (vD !== null ? vD : '-')}</td>
+                        <td>${isIntisab ? '-' : (vP !== null ? vP : '-')}</td>
+                        <td>${isIntisab && vW !== null ? `${vW} / 80` : (vW !== null ? vW : '-')}</td>
                         <td style="font-weight:900;color:${sumCol};">${hasAny ? sum : '-'}</td>
-                        <td style="color:${pCfg.colorTheme && hwMiss > 0 ? '#D97706' : '#000'};">${hwMiss > 0 ? `${hwMiss} نقص` : 'ملتزم ✓'}</td>
-                        <td style="color:${pCfg.colorTheme && absCount > 0 ? '#E11D48' : '#000'};">${absCount > 0 ? `${absCount} يوم` : '0'}</td>
+                        <td style="color:${pCfg.colorTheme && !isIntisab && hwMiss > 0 ? '#D97706' : '#000'};">${isIntisab ? 'معفي' : (hwMiss > 0 ? `${hwMiss} نقص` : 'ملتزم ✓')}</td>
+                        <td style="color:${pCfg.colorTheme && !isIntisab && absCount > 0 ? '#E11D48' : '#000'};">${isIntisab ? 'معفي' : (absCount > 0 ? `${absCount} يوم` : '0')}</td>
                         <td style="font-weight:900;color:${sumCol};">${evalLabel}</td>
                     </tr>`;
                 }).join("");
@@ -3476,6 +3579,36 @@
                     <thead style="background:${headerBg};font-weight:900;">
                         <tr>
                             <th>ت</th><th>اسم الطالب الرباعي</th><th>الشعبة</th><th>اليومي</th><th>العملي</th><th>التحريري</th><th>المجموع (${maxG})</th><th>الواجبات</th><th>الغيابات</th><th>التقدير</th>
+                        </tr>
+                    </thead>
+                    <tbody>${rows}</tbody>
+                </table>`;
+            } else if (pCfg.templateType === "written_only") {
+                const mIdx = Math.max(1, Math.min(4, parseInt(pCfg.monthKey.replace("m", ""), 10) || 1));
+                const startField = (mIdx - 1) * 3 + 1;
+                const rows = sortedStudents.map((std, idx) => {
+                    const g = state.grades[`${std.id}_${activeSub}`] || {};
+                    const isIntisab = maxG !== 10 && isStudentIntisab(std.id, state.studentTags);
+                    const rawW = (g[`v${startField + 2}`] || "").toString().trim() || (maxG === 10 ? (g[`v${startField}`] || "").toString().trim() : "");
+                    const wNum = rawW !== "" && !isNaN(parseInt(rawW, 10)) ? parseInt(rawW, 10) : null;
+                    const displayW = (isIntisab && wNum !== null)
+                        ? `${convertIntisabWrittenTo100(wNum)} (من 100 • ${wNum}/80 انتساب)`
+                        : (rawW || "-");
+                    const gradeCol = (!pCfg.colorTheme || !rawW) ? "#000" : (isIntisab ? "#6D28D9" : "#312E81");
+                    return `
+                    <tr style="background:${pCfg.colorTheme && idx % 2 === 1 ? '#F8FAFC' : '#FFF'};">
+                        <td style="font-size:13px;padding:7px 6px;">${idx + 1}</td>
+                        <td style="text-align:right;font-weight:900;font-size:13px;padding:7px 12px;">${escapeHtml(std.name)}${isIntisab ? ' (انتساب)' : ''}</td>
+                        <td style="font-weight:900;font-size:14px;padding:7px 8px;color:${gradeCol};">${escapeHtml(displayW)}</td>
+                    </tr>`;
+                }).join("");
+                tableHtml = `
+                <table style="width:100%;border-collapse:collapse;font-size:13px;text-align:center;border:2px solid ${borderCol};" border="1" cellpadding="6">
+                    <thead style="background:${headerBg};font-weight:900;">
+                        <tr>
+                            <th style="width:8%;">ت</th>
+                            <th style="width:62%;">اسم الطالب</th>
+                            <th style="width:30%;">درجة التحريري</th>
                         </tr>
                     </thead>
                     <tbody>${rows}</tbody>
@@ -3545,7 +3678,7 @@
             } else {
                 // Default 14-Column Annual Ledger
                 const rows = sortedStudents.map((std, idx) => {
-                    const res = calculateResults(state.grades[`${std.id}_${activeSub}`], maxG);
+                    const res = calculateResults(state.grades[`${std.id}_${activeSub}`], maxG, isStudentIntisab(std.id, state.studentTags));
                     const effSaei = Math.min(maxG, res.saei + res.qarar);
                     const finalScore = res.secondRoundResult !== null ? res.secondRoundResult : (res.hasFinalResult ? res.finalResult : effSaei);
                     const isPass = finalScore >= failThr;
@@ -3617,6 +3750,7 @@
                             ${[
                                 ["annual", "📊 السجل السنوي (14 عموداً)"],
                                 ["monthly", "📝 سجل المتابعة الشهري"],
+                                ["written_only", "✍️ الاسم ودرجة التحريري فقط"],
                                 ["attendance", "📅 سجل الغياب والإنذارات"],
                                 ["blank_roster", "🗒️ سجل ورقي فارغ للرصد"]
                             ].map(([k, lbl]) => `
@@ -3624,7 +3758,7 @@
                             `).join("")}
                         </div>
 
-                        ${pCfg.templateType === "monthly" ? `
+                        ${(pCfg.templateType === "monthly" || pCfg.templateType === "written_only") ? `
                             <div style="display:flex;align-items:center;gap:6px;overflow-x:auto;">
                                 <span style="font-size:11px;font-weight:900;color:#4F46E5;">الشهر:</span>
                                 ${[["m1","فصل 1 - شهر 1"],["m2","فصل 1 - شهر 2"],["m3","فصل 2 - شهر 1"],["m4","فصل 2 - شهر 2"]].map(([mk, ml]) => `
@@ -3847,7 +3981,7 @@
                 const subjectCards = (curStage.subjects || []).map(sub => {
                     const gKey = `${std.id}_${sub}`;
                     const g = state.grades[gKey] || {};
-                    const res = calculateResults(g, maxG);
+                    const res = calculateResults(g, maxG, isStudentIntisab(std.id, state.studentTags));
                     const hwCount = state.missingHomework[gKey] || 0;
                     const effSaei = Math.min(maxG, res.saei + res.qarar);
                     const finalScore = res.secondRoundResult !== null ? res.secondRoundResult : (res.hasFinalResult ? res.finalResult : effSaei);
@@ -4183,7 +4317,7 @@
                 const activeSub = state.globalSub || (getCurrentStage().subjects[0] || "");
                 const maxG = getMaxAllowedGrade();
                 const list = getStageStudents()
-                    .map(s => ({ std: s, saei: calculateResults(state.grades[`${s.id}_${activeSub}`], maxG).saei }))
+                    .map(s => ({ std: s, saei: calculateResults(state.grades[`${s.id}_${activeSub}`], maxG, isStudentIntisab(s.id, state.studentTags)).saei }))
                     .filter(x => x.saei > 0)
                     .sort((a, b) => b.saei - a.saei)
                     .slice(0, 5);
@@ -4455,13 +4589,58 @@
         // ============================================================
         // CONTROLLER FUNCTIONS & INTERACTIONS
         // ============================================================
-        function renderApp() {
-            const prevWindowY = window.scrollY || window.pageYOffset || 0;
+        let _progressiveBatchRafId = null;
+
+        function cancelProgressiveBatchRender() {
+            if (_progressiveBatchRafId !== null) {
+                cancelAnimationFrame(_progressiveBatchRafId);
+                _progressiveBatchRafId = null;
+            }
+        }
+
+        function scheduleProgressiveBatchRender(containerId, items, startIndex, itemBuilderFn) {
+            cancelProgressiveBatchRender();
+            let currentIdx = startIndex;
+            const CHUNK_SIZE = 40;
+
+            function appendNextChunk() {
+                const container = document.getElementById(containerId);
+                if (!container || currentIdx >= items.length) {
+                    _progressiveBatchRafId = null;
+                    return;
+                }
+                const endIdx = Math.min(currentIdx + CHUNK_SIZE, items.length);
+                let chunkHtml = "";
+                for (let i = currentIdx; i < endIdx; i++) {
+                    chunkHtml += itemBuilderFn(items[i], i);
+                }
+                container.insertAdjacentHTML("beforeend", chunkHtml);
+                currentIdx = endIdx;
+                if (currentIdx < items.length) {
+                    _progressiveBatchRafId = requestAnimationFrame(appendNextChunk);
+                } else {
+                    _progressiveBatchRafId = null;
+                }
+            }
+
+            _progressiveBatchRafId = requestAnimationFrame(appendNextChunk);
+        }
+
+        function renderApp(skipScrollRestore = false) {
+            cancelProgressiveBatchRender();
+            const prevWindowY = skipScrollRestore ? 0 : (window.scrollY || window.pageYOffset || 0);
             const prevModalBody = document.querySelector("#modal-root .modal-body");
             const prevModalScrollTop = prevModalBody ? prevModalBody.scrollTop : 0;
 
             applyThemeClass();
-            document.getElementById("pin-lock-root").innerHTML = renderPinLockOverlay();
+            const pinRoot = document.getElementById("pin-lock-root");
+            if (pinRoot) {
+                pinRoot.innerHTML = (state.isPinLocked && state.savedPin) ? renderPinLockOverlay() : "";
+            }
+
+            if (state.currentView !== "list" && state.currentView !== "attendance") {
+                cancelProgressiveBatchRender();
+            }
 
             let mainScreenHtml = "";
             if (state.currentView === "dashboard") mainScreenHtml = renderDashboardScreen();
@@ -4473,16 +4652,39 @@
             else if (state.currentView === "settings") mainScreenHtml = renderSettingsScreen("app");
             else mainScreenHtml = renderDashboardScreen();
 
-            document.getElementById("app-root").innerHTML =
-                renderWaadHeaderBar() + mainScreenHtml + renderWaadBottomNav();
+            const headerRoot = document.getElementById("header-root");
+            const screenRoot = document.getElementById("screen-root");
+            const navRoot = document.getElementById("nav-root");
 
-            document.getElementById("overlay-root").innerHTML =
-                renderSpeedGradingOverlay() + renderOfficialPrintStudioOverlay();
+            if (headerRoot && screenRoot && navRoot) {
+                headerRoot.innerHTML = renderWaadHeaderBar();
+                screenRoot.innerHTML = mainScreenHtml;
+                navRoot.innerHTML = renderWaadBottomNav();
+            } else {
+                document.getElementById("app-root").innerHTML =
+                    renderWaadHeaderBar() + mainScreenHtml + renderWaadBottomNav();
+            }
 
-            document.getElementById("modal-root").innerHTML = renderActiveModal();
+            const overlayRoot = document.getElementById("overlay-root");
+            if (overlayRoot) {
+                if (state.isSpeedModeOpen || state.isPrintStudioOpen) {
+                    overlayRoot.innerHTML = renderSpeedGradingOverlay() + renderOfficialPrintStudioOverlay();
+                } else if (overlayRoot.innerHTML !== "") {
+                    overlayRoot.innerHTML = "";
+                }
+            }
+
+            const modalRoot = document.getElementById("modal-root");
+            if (modalRoot) {
+                if (state.activeModal) {
+                    modalRoot.innerHTML = renderActiveModal();
+                } else if (modalRoot.innerHTML !== "") {
+                    modalRoot.innerHTML = "";
+                }
+            }
 
             // Restore scroll position to prevent jarring scroll reset on long student lists
-            if (prevWindowY > 0) {
+            if (!skipScrollRestore && prevWindowY > 0) {
                 window.scrollTo(0, prevWindowY);
             }
             if (prevModalScrollTop > 0) {
@@ -4492,9 +4694,18 @@
         }
 
         function switchView(viewName) {
+            if (state.currentView === viewName && !state.activeModal) {
+                window.scrollTo(0, 0);
+                return;
+            }
             state.currentView = viewName;
-            renderApp();
-            window.scrollTo({ top: 0, behavior: "smooth" });
+            // Instant 0ms visual feedback on bottom nav before rendering screen
+            const navRoot = document.getElementById("nav-root");
+            if (navRoot) {
+                navRoot.innerHTML = renderWaadBottomNav();
+            }
+            window.scrollTo(0, 0);
+            renderApp(true);
         }
 
         function handleCenterFabClick() {
@@ -5107,7 +5318,9 @@
             state.isSpeedModeOpen = true;
             state.speedConfig.activeIdx = 0;
             state.speedConfig.activeTab = "m1";
-            state.speedConfig.activeSubFieldIdx = 0;
+            const firstStd = getSpeedStudentsList()[0];
+            const firstIsIntisab = firstStd && getMaxAllowedGrade() !== 10 && isStudentIntisab(firstStd.id, state.studentTags);
+            state.speedConfig.activeSubFieldIdx = firstIsIntisab ? 2 : 0;
             state.speedConfig.isFreshField = true;
             renderApp();
         }
@@ -5127,7 +5340,15 @@
         function updateSpeedConfig(newIdx, newTab, newSubFieldIdx) {
             if (newIdx !== null && newIdx !== undefined) state.speedConfig.activeIdx = newIdx;
             if (newTab !== null && newTab !== undefined) state.speedConfig.activeTab = newTab;
-            if (newSubFieldIdx !== null && newSubFieldIdx !== undefined) state.speedConfig.activeSubFieldIdx = newSubFieldIdx;
+            const targetStd = getSpeedStudentsList()[state.speedConfig.activeIdx];
+            const activeTab = state.speedConfig.activeTab || "m1";
+            const isMonthly = activeTab.startsWith("m") && activeTab !== "mid" && getMaxAllowedGrade() !== 10;
+            const isTargetIntisab = isMonthly && targetStd && isStudentIntisab(targetStd.id, state.studentTags);
+            if (isTargetIntisab) {
+                state.speedConfig.activeSubFieldIdx = 2;
+            } else if (newSubFieldIdx !== null && newSubFieldIdx !== undefined) {
+                state.speedConfig.activeSubFieldIdx = newSubFieldIdx;
+            }
             state.speedConfig.isFreshField = true;
             renderApp();
         }
@@ -5143,7 +5364,9 @@
             const isMonthly = activeTab.startsWith("m") && activeTab !== "mid" && maxG !== 10;
             const mIdx = parseInt(activeTab.replace("m", ""), 10) || 1;
             const startNum = (mIdx - 1) * 3 + 1;
-            if (isMonthly) return `v${startNum + state.speedConfig.activeSubFieldIdx}`;
+            const std = getSpeedStudentsList()[state.speedConfig.activeIdx];
+            const isIntisab = isMonthly && std && isStudentIntisab(std.id, state.studentTags);
+            if (isMonthly) return `v${startNum + (isIntisab ? 2 : state.speedConfig.activeSubFieldIdx)}`;
             if (activeTab.startsWith("m") && activeTab !== "mid") return `v${startNum}`;
             return activeTab;
         }
@@ -5154,6 +5377,7 @@
             state.grades[gKey] = state.grades[gKey] || {};
             const g = state.grades[gKey];
             const maxG = getMaxAllowedGrade();
+            const isIntisab = maxG !== 10 && isStudentIntisab(studentId, state.studentTags);
 
             if (valStr === "") {
                 g[fieldName] = "";
@@ -5168,14 +5392,26 @@
             }
             if (maxG !== 10 && fieldName.startsWith("v")) {
                 const fNum = parseInt(fieldName.replace("v", ""), 10);
-                const mStart = Math.floor((fNum - 1) / 3) * 3 + 1;
-                let otherSum = 0;
-                for (let k = mStart; k <= mStart + 2; k++) {
-                    if (`v${k}` !== fieldName) otherSum += (parseInt(g[`v${k}`] || "0", 10) || 0);
-                }
-                if (otherSum + num > maxG) {
-                    showToast(`⚠️ مجموع الشهر لا يمكن أن يتجاوز (${maxG})`);
-                    return false;
+                if (isIntisab) {
+                    const posInMonth = (fNum - 1) % 3;
+                    if (posInMonth !== 2) {
+                        showToast("🏠 طالب الانتساب ليس له درجة يومي — أدخل التحريري فقط (من 80)");
+                        return false;
+                    }
+                    if (num > 80) {
+                        showToast("❌ درجة التحريري لطالب الانتساب من 80 كحد أقصى (وتُحوّل تلقائياً من 100)");
+                        return false;
+                    }
+                } else {
+                    const mStart = Math.floor((fNum - 1) / 3) * 3 + 1;
+                    let otherSum = 0;
+                    for (let k = mStart; k <= mStart + 2; k++) {
+                        if (`v${k}` !== fieldName) otherSum += (parseInt(g[`v${k}`] || "0", 10) || 0);
+                    }
+                    if (otherSum + num > maxG) {
+                        showToast(`⚠️ مجموع الشهر لا يمكن أن يتجاوز (${maxG})`);
+                        return false;
+                    }
                 }
             }
             g[fieldName] = String(num);
@@ -5200,10 +5436,14 @@
             if (setGradeFieldVerified(std.id, fieldName, String(num))) {
                 state.speedConfig.isFreshField = false;
                 const maxG = getMaxAllowedGrade();
+                const activeTab = state.speedConfig.activeTab || "m1";
+                const isMonthly = activeTab.startsWith("m") && activeTab !== "mid" && maxG !== 10;
+                const isIntisab = isMonthly && isStudentIntisab(std.id, state.studentTags);
+                const fieldCap = isIntisab ? 80 : maxG;
                 if (state.speedConfig.autoAdvance) {
                     const shouldAdv = maxG === 10
                         ? (num >= 2 || num === 0 || candidate.length >= 2)
-                        : (candidate.length >= 2 && num * 10 > maxG);
+                        : (candidate.length >= 2 && num * 10 > fieldCap);
                     if (shouldAdv) {
                         advanceSpeedField();
                         return;
@@ -5255,17 +5495,22 @@
             const activeTab = state.speedConfig.activeTab || "m1";
             const maxG = getMaxAllowedGrade();
             const isMonthly = activeTab.startsWith("m") && activeTab !== "mid" && maxG !== 10;
+            const curStd = speedList[state.speedConfig.activeIdx];
+            const isCurIntisab = isMonthly && curStd && isStudentIntisab(curStd.id, state.studentTags);
             state.speedConfig.isFreshField = true;
 
-            if (isMonthly && state.speedConfig.activeSubFieldIdx < 2) {
+            if (isMonthly && !isCurIntisab && state.speedConfig.activeSubFieldIdx < 2) {
                 state.speedConfig.activeSubFieldIdx++;
                 renderApp();
             } else {
-                state.speedConfig.activeSubFieldIdx = 0;
                 if (state.speedConfig.activeIdx < speedList.length - 1) {
                     state.speedConfig.activeIdx++;
+                    const nextStd = speedList[state.speedConfig.activeIdx];
+                    const nextIsIntisab = isMonthly && nextStd && isStudentIntisab(nextStd.id, state.studentTags);
+                    state.speedConfig.activeSubFieldIdx = nextIsIntisab ? 2 : 0;
                     renderApp();
                 } else {
+                    state.speedConfig.activeSubFieldIdx = isCurIntisab ? 2 : 0;
                     showToast("🎉 وصلت إلى آخر طالب في القائمة!");
                     renderApp();
                 }
@@ -5287,6 +5532,16 @@
             const mIdx = parseInt(activeTab.replace("m", ""), 10) || 1;
             const startNum = (mIdx - 1) * 3 + 1;
             const speedList = getSpeedStudentsList();
+            const isCurIntisab = isMonthly && isStudentIntisab(std.id, state.studentTags);
+
+            if (isCurIntisab) {
+                if (setGradeFieldVerified(std.id, `v${startNum + 2}`, String(nums[0]))) {
+                    const conv = convertIntisabWrittenTo100(nums[0]);
+                    showToast(`🎙️ انتساب: تحريري (${nums[0]}/80 ⬅️ ${conv}/100) للطالب (${std.name}) ✅`);
+                    advanceSpeedField();
+                }
+                return;
+            }
 
             if (isMonthly && nums.length >= 3) {
                 setGradeFieldVerified(std.id, `v${startNum}`, String(nums[0]));
@@ -5367,7 +5622,7 @@
 
             let csv = "\uFEFFت,اسم الطالب,الشعبة,ف1 ش1,ف1 ش2,معدل ف1,نصف السنة,ف2 ش1,ف2 ش2,معدل ف2,السعي السنوي,الامتحان النهائي,درجة القرار,الدور الثاني,النتيجة\n";
             list.forEach((std, idx) => {
-                const res = calculateResults(state.grades[`${std.id}_${activeSub}`], maxG);
+                const res = calculateResults(state.grades[`${std.id}_${activeSub}`], maxG, isStudentIntisab(std.id, state.studentTags));
                 const effSaei = Math.min(maxG, res.saei + res.qarar);
                 const finalScore = res.secondRoundResult !== null ? res.secondRoundResult : (res.hasFinalResult ? res.finalResult : effSaei);
                 const status = res.hasSaei ? (finalScore >= failThr ? "ناجح" : "راسب") : "-";
@@ -5387,8 +5642,31 @@
             const curDept = getCurrentDept();
             const curStage = getCurrentStage();
             const activeSub = state.globalSub || (curStage.subjects[0] || "عام");
-            const stats = computeStageStats();
-            const msg = `📊 *ملخص سجل درجات (${activeSub})*\n🏫 ${state.settings.schoolName}\n📚 ${curDept.name} • ${curStage.name} (${state.globalSec ? 'شعبة ' + state.globalSec : 'كل الشعب'})\n👥 العدد الكلي: ${stats.total}\n✅ الناجحون: ${stats.passed}\n⚠️ المكملون/الراسبون: ${stats.failed}\n📈 نسبة النجاح: ${stats.rate}%\n👨‍🏫 ${state.settings.teacherName}`;
+            const pCfg = state.printConfig;
+            let msg = "";
+            if (pCfg.templateType === "written_only") {
+                const mLabels = { m1: "الفصل الأول - الشهر الأول", m2: "الفصل الأول - الشهر الثاني", m3: "الفصل الثاني - الشهر الأول", m4: "الفصل الثاني - الشهر الثاني" };
+                const mIdx = Math.max(1, Math.min(4, parseInt(pCfg.monthKey.replace("m", ""), 10) || 1));
+                const startField = (mIdx - 1) * 3 + 1;
+                const maxG = getMaxAllowedGrade();
+                const list = (state.globalSec ? getStageStudents().filter(s => s.section === state.globalSec) : getStageStudents())
+                    .slice()
+                    .sort((a, b) => a.name.localeCompare(b.name, "ar"));
+                const lines = list.slice(0, 40).map((std, idx) => {
+                    const g = state.grades[`${std.id}_${activeSub}`] || {};
+                    const isIntisab = maxG !== 10 && isStudentIntisab(std.id, state.studentTags);
+                    const rawW = (g[`v${startField + 2}`] || "").toString().trim() || (maxG === 10 ? (g[`v${startField}`] || "").toString().trim() : "");
+                    const wNum = rawW !== "" && !isNaN(parseInt(rawW, 10)) ? parseInt(rawW, 10) : null;
+                    if (isIntisab && wNum !== null) {
+                        return `${idx + 1}. ${std.name} (انتساب 🏠) ⬅️ التحريري: ${convertIntisabWrittenTo100(wNum)}/100 (${wNum}/80)`;
+                    }
+                    return `${idx + 1}. ${std.name} ⬅️ التحريري: ${rawW || "-"}`;
+                }).join("\n");
+                msg = `✍️ *كشف الأسماء ودرجات الامتحان التحريري (${mLabels[pCfg.monthKey] || ""})*\n🏫 ${state.settings.schoolName}\n📚 ${curDept.name} • ${curStage.name} (${state.globalSec ? 'شعبة ' + state.globalSec : 'كل الشعب'})\n📖 المادة: ${activeSub}\n━━━━━━━━━━━━━━━━━━━━\n${lines}\n━━━━━━━━━━━━━━━━━━━━\n👨‍🏫 ${state.settings.teacherName}`;
+            } else {
+                const stats = computeStageStats();
+                msg = `📊 *ملخص سجل درجات (${activeSub})*\n🏫 ${state.settings.schoolName}\n📚 ${curDept.name} • ${curStage.name} (${state.globalSec ? 'شعبة ' + state.globalSec : 'كل الشعب'})\n👥 العدد الكلي: ${stats.total}\n✅ الناجحون: ${stats.passed}\n⚠️ المكملون/الراسبون: ${stats.failed}\n📈 نسبة النجاح: ${stats.rate}%\n👨‍🏫 ${state.settings.teacherName}`;
+            }
             window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank");
         }
 
@@ -5623,8 +5901,9 @@
             }
             lines.push(`────────────────`);
             const subs = scope === "all" ? (curStage.subjects || [activeSub]) : [activeSub];
+            const isStdIntisab = isStudentIntisab(std.id, state.studentTags);
             subs.forEach(sub => {
-                const res = calculateResults(state.grades[`${std.id}_${sub}`], maxG);
+                const res = calculateResults(state.grades[`${std.id}_${sub}`], maxG, isStdIntisab);
                 const hw = state.missingHomework[`${std.id}_${sub}`] || 0;
                 const effSaei = Math.min(maxG, res.saei + res.qarar);
                 lines.push(`📘 *${sub}*: ف1(${res.hasAvg1 ? res.avg1 : '-'}) | نصف السنة(${res.hasMid ? res.mid : '-'}) | ف2(${res.hasAvg2 ? res.avg2 : '-'}) | السعي(${res.hasSaei ? effSaei : '-'})${res.qarar > 0 ? ` [+${res.qarar} قرار]` : ''}${hw > 0 ? ` | نقص واجب: ${hw}` : ''}`);
@@ -5873,17 +6152,33 @@
                 restoreInp.addEventListener("change", (e) => {
                     const file = e.target.files && e.target.files[0];
                     if (!file) return;
+                    showToast("⏳ جاري استرجاع النسخة الاحتياطية...");
                     const reader = new FileReader();
                     reader.onload = (ev) => {
-                        try {
-                            const parsed = JSON.parse(ev.target.result);
-                            localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
-                            loadDatabase();
-                            renderApp();
-                            showToast("✅ تم استرجاع النسخة الاحتياطية بنجاح");
-                        } catch (_) {
-                            showToast("❌ ملف النسخة الاحتياطية غير صالح");
-                        }
+                        setTimeout(() => {
+                            try {
+                                const parsed = JSON.parse(ev.target.result);
+                                normalizeParsedDatabase(parsed);
+                                localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+                                invalidateAttendanceTotalsCache();
+                                loadDatabase();
+                                if (state.students.length > 0 && state.settings && Array.isArray(state.settings.structure)) {
+                                    const firstStd = state.students[0];
+                                    const dIdx = state.settings.structure.findIndex(d => d.name === (firstStd.dept || firstStd.deptName));
+                                    if (dIdx >= 0) {
+                                        state.selDeptIdx = dIdx;
+                                        const sIdx = (state.settings.structure[dIdx].stages || []).findIndex(st => st.name === (firstStd.stage || firstStd.stageName));
+                                        if (sIdx >= 0) state.selStageIdx = sIdx;
+                                    }
+                                    state.globalSec = "";
+                                    ensureValidSelection();
+                                }
+                                renderApp();
+                                showToast("✅ تمت استعادة النسخة الاحتياطية وتحديث السجلات فوراً بنجاح");
+                            } catch (_) {
+                                showToast("❌ ملف النسخة الاحتياطية غير صالح");
+                            }
+                        }, 16);
                     };
                     reader.readAsText(file);
                     restoreInp.value = "";
@@ -5970,7 +6265,7 @@
         async function forceRefreshOfflineCache(showNotification = false) {
             if (!("caches" in window)) return;
             try {
-                const cache = await caches.open("bousalat-alustadh-v4.5-offline-v7");
+                const cache = await caches.open("bousalat-alustadh-v4.5-offline-v11");
                 const htmlHeaders = { "Content-Type": "text/html; charset=utf-8" };
                 let freshHtml = null;
 

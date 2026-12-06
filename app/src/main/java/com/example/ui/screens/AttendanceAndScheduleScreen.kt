@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -24,6 +25,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -186,10 +189,24 @@ fun AttendanceScreen(
     val intisabCount = remember(effectiveStatuses) {
         effectiveStatuses.values.count { it == "intisab" }
     }
-    val warningStudentsCount = remember(filteredStudents, state.attendance, state.studentTags) {
+    // Pre-index all attendance records by studentId in O(M) once so per-student lookups are O(1) instead of O(N * M)
+    val attendanceByStudentId = remember(state.attendance) {
+        val grouped = HashMap<String, MutableMap<String, String>>()
+        for ((k, v) in state.attendance) {
+            val sepIdx = k.lastIndexOf('_')
+            if (sepIdx > 0) {
+                val stdId = k.substring(0, sepIdx)
+                val dateKey = k.substring(sepIdx + 1)
+                grouped.getOrPut(stdId) { HashMap() }[dateKey] = v
+            }
+        }
+        grouped
+    }
+
+    val warningStudentsCount = remember(filteredStudents, attendanceByStudentId, state.studentTags) {
         filteredStudents.count { std ->
             !WaadCalculator.isStudentIntisab(std.id, state.studentTags) &&
-                state.attendance.count { (k, v) -> k.startsWith("${std.id}_") && v == "absent" } >= 3
+                (attendanceByStudentId[std.id]?.values?.count { it == "absent" } ?: 0) >= 3
         }
     }
     val attendanceRate = remember(filteredStudents.size, presentCount, excusedCount, intisabCount) {
@@ -204,7 +221,7 @@ fun AttendanceScreen(
         activeFilter,
         searchQuery,
         effectiveStatuses,
-        state.attendance,
+        attendanceByStudentId,
         state.studentTags
     ) {
         val q = searchQuery.trim()
@@ -213,7 +230,7 @@ fun AttendanceScreen(
             if (!matchesSearch) return@filter false
             val todaySt = effectiveStatuses[std.id] ?: "present"
             val isIntisabStd = WaadCalculator.isStudentIntisab(std.id, state.studentTags) || todaySt == "intisab"
-            val totAbs = if (isIntisabStd) 0 else state.attendance.count { (k, v) -> k.startsWith("${std.id}_") && v == "absent" }
+            val totAbs = if (isIntisabStd) 0 else (attendanceByStudentId[std.id]?.values?.count { it == "absent" } ?: 0)
             when (activeFilter) {
                 "absent" -> todaySt == "absent"
                 "excused" -> todaySt == "excused"
@@ -226,19 +243,22 @@ fun AttendanceScreen(
 
     val safeRollIndex = if (filteredStudents.isEmpty()) 0 else rollCallIndex.coerceIn(0, filteredStudents.size - 1)
 
-    Column(
+    LazyColumn(
         modifier = Modifier
-            .fillMaxWidth()
+            .fillMaxSize()
             .testTag("attendance_screen_list"),
+        contentPadding = PaddingValues(start = 14.dp, top = 12.dp, end = 14.dp, bottom = 40.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // 0. Active Scope Banner Card (Dept & Stage Switcher)
-        ScopeSelectorBanner(
-            state = state,
-            filteredCount = filteredStudents.size,
-            onSelectDept = onSelectDept,
-            onSelectStage = onSelectStage
-        )
+        item(key = "attendance_header_controls") {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                // 0. Active Scope Banner Card (Dept & Stage Switcher)
+                ScopeSelectorBanner(
+                    state = state,
+                    filteredCount = filteredStudents.size,
+                    onSelectDept = onSelectDept,
+                    onSelectStage = onSelectStage
+                )
 
         // 1. Hero Live Attendance Command Center
         Box(
@@ -1047,42 +1067,49 @@ fun AttendanceScreen(
                     }
                 }
             }
+            }
+        }
         }
 
         // 6. Student Attendance Cards List
         if (displayedStudents.isEmpty()) {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
-                color = cardBg,
-                border = BorderStroke(1.dp, borderColor)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(28.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+            item(key = "empty_attendance_state") {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(24.dp),
+                    color = cardBg,
+                    border = BorderStroke(1.dp, borderColor)
                 ) {
-                    Text(
-                        text = when (activeFilter) {
-                            "absent" -> "🎉 لا يوجد أي طالب غائب في هذا اليوم!"
-                            "intisab" -> "🏠 لا يوجد طلاب انتساب مسجلون في هذه الشعبة حالياً (يمكنك الضغط على زر [انتساب 🏠] أمام أي طالب لتحديده)"
-                            "warnings" -> "✅ لا يوجد طلاب متجاوزون لحد الإنذار في هذه الشعبة"
-                            else -> "لا يوجد طلاب مطابقون للبحث في هذا النطاق"
-                        },
-                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Black),
-                        color = Slate400,
-                        textAlign = TextAlign.Center
-                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(28.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = when (activeFilter) {
+                                "absent" -> "🎉 لا يوجد أي طالب غائب في هذا اليوم!"
+                                "intisab" -> "🏠 لا يوجد طلاب انتساب مسجلون في هذه الشعبة حالياً (يمكنك الضغط على زر [انتساب 🏠] أمام أي طالب لتحديده)"
+                                "warnings" -> "✅ لا يوجد طلاب متجاوزون لحد الإنذار في هذه الشعبة"
+                                else -> "لا يوجد طلاب مطابقون للبحث في هذا النطاق"
+                            },
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Black),
+                            color = Slate400,
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 }
             }
         } else {
-            displayedStudents.forEachIndexed { idx, std ->
+            itemsIndexed(
+                items = displayedStudents,
+                key = { _, std -> std.id }
+            ) { idx, std ->
                 val curStatus = effectiveStatuses[std.id] ?: "present"
                 val isTaggedIntisab = WaadCalculator.isStudentIntisab(std.id, state.studentTags)
                 val isIntisabEffective = isTaggedIntisab || curStatus == "intisab"
-                val stdRecords = state.attendance.filterKeys { it.startsWith("${std.id}_") }
+                val stdRecords = attendanceByStudentId[std.id] ?: emptyMap()
                 val absentsCount = if (isIntisabEffective) 0 else stdRecords.values.count { it == "absent" }
                 val excusedTotal = stdRecords.values.count { it == "excused" }
                 val presentTotal = stdRecords.values.count { it == "present" }

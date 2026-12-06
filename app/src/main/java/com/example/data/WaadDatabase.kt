@@ -105,6 +105,20 @@ interface WaadDao {
 
     @Query("DELETE FROM attendance")
     suspend fun clearAllAttendance()
+
+    @androidx.room.Transaction
+    suspend fun replaceAllDatabaseRecords(
+        students: List<StudentEntity>,
+        grades: List<GradeEntity>,
+        attendances: List<AttendanceEntity>
+    ) {
+        clearAllStudents()
+        clearAllGrades()
+        clearAllAttendance()
+        if (students.isNotEmpty()) insertStudents(students)
+        if (grades.isNotEmpty()) insertGrades(grades)
+        if (attendances.isNotEmpty()) insertAttendances(attendances)
+    }
 }
 
 @Database(

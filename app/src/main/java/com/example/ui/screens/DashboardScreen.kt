@@ -97,237 +97,9 @@ fun DashboardScreen(
 
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // 1. Live Lesson Card (الحصة الحالية وعرض اسم الحصة والتنبيهات)
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(24.dp))
-                .background(Brush.horizontalGradient(listOf(Indigo900, Purple900)))
-                .border(1.dp, Indigo600.copy(alpha = 0.6f), RoundedCornerShape(24.dp))
-                .padding(16.dp)
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Schedule,
-                            contentDescription = null,
-                            tint = Amber400,
-                            modifier = Modifier.size(19.dp)
-                        )
-                        Column {
-                            Text(
-                                text = "الحصة الحالية (${liveLesson.dayName})",
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Black),
-                                color = Color.White
-                            )
-                            Text(
-                                text = "⏰ التوقيت: ${liveLesson.startTime} - ${liveLesson.endTime}",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = Slate300
-                            )
-                        }
-                    }
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(
-                                    if (state.notificationSettings.enabled) Emerald500.copy(alpha = 0.25f)
-                                    else Color.White.copy(alpha = 0.12f)
-                                )
-                                .border(
-                                    1.dp,
-                                    if (state.notificationSettings.enabled) Emerald500 else Color.White.copy(alpha = 0.25f),
-                                    CircleShape
-                                )
-                                .clickable { onTriggerLessonAlert() }
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
-                                .testTag("live_lesson_alert_button")
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(
-                                    imageVector = if (state.notificationSettings.enabled) {
-                                        Icons.Default.NotificationsActive
-                                    } else {
-                                        Icons.Default.NotificationsOff
-                                    },
-                                    contentDescription = "تنبيه الحصة",
-                                    tint = if (state.notificationSettings.enabled) Color(0xFF6EE7B7) else Slate300,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Text(
-                                    text = "تنبيه",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
-                                    color = Color.White
-                                )
-                            }
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(Amber400)
-                                .padding(horizontal = 10.dp, vertical = 4.dp)
-                        ) {
-                            Text(
-                                text = liveLesson.lessonOrdinalName,
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Black),
-                                color = Slate900
-                            )
-                        }
-                    }
-                }
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(1.dp)
-                        .background(Color.White.copy(alpha = 0.12f))
-                )
-
-                val scheduled = liveLesson.scheduledClass
-                if (scheduled != null && scheduled.subject.isNotBlank()) {
-                    val schedDept = state.settings.structure.getOrElse(scheduled.deptIdx) { state.currentDept }
-                    val schedStage = schedDept.stages.getOrElse(scheduled.stageIdx) { state.currentStage }
-                    val secNoteKey = com.example.model.WaadCalculator.buildSectionCurriculumKey(
-                        deptName = schedDept.name,
-                        stageName = schedStage.name,
-                        section = scheduled.section,
-                        subject = scheduled.subject
-                    )
-                    val secNote = state.sectionNotes[secNoteKey]
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            Text(
-                                text = "اسم الحصة: ${liveLesson.lessonOrdinalName} — ${scheduled.subject}",
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black),
-                                color = Color(0xFFFDE047)
-                            )
-                            if (scheduled.lessonTitle.isNotBlank()) {
-                                Text(
-                                    text = "📌 موضوع الحصة: ${scheduled.lessonTitle}",
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = Color.White
-                                )
-                            }
-                            Text(
-                                text = "🏫 ${schedDept.name} • ${schedStage.name} • شعبة (${scheduled.section})",
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                color = Slate300
-                            )
-                            if (secNote != null && secNote.lastTopic.isNotBlank()) {
-                                Text(
-                                    text = "📖 وصلنا إلى: ${secNote.lastTopic}",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = Color(0xFFA5B4FC)
-                                )
-                            }
-                            if (secNote != null && secNote.homework.isNotBlank()) {
-                                Text(
-                                    text = "📝 واجب الشعبة: ${secNote.homework}",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
-                                    color = Color(0xFF6EE7B7)
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Column(
-                            horizontalAlignment = Alignment.End,
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Button(
-                                onClick = onJumpToLiveClass,
-                                shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Emerald500),
-                                modifier = Modifier.testTag("live_class_enter_button")
-                            ) {
-                                Text(
-                                    text = "دخول الحصة 🚀",
-                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Black),
-                                    color = Color.White
-                                )
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(Color.White.copy(alpha = 0.14f))
-                                    .clickable { onOpenSchedule() }
-                                    .padding(horizontal = 10.dp, vertical = 4.dp)
-                            ) {
-                                Text(
-                                    text = "جدول الحصص 📅",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = Color.White
-                                )
-                            }
-                        }
-                    }
-                } else {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "${liveLesson.lessonOrdinalName} — غير معيّنة حالياً",
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Black),
-                                color = Color(0xFFFDE047)
-                            )
-                            Text(
-                                text = "اضغط على إعداد لتعيين اسم الحصة والصف وتفعيل التنبيه.",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = Slate300
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(Color.White.copy(alpha = 0.2f))
-                                .clickable { onOpenSchedule() }
-                                .padding(horizontal = 14.dp, vertical = 8.dp)
-                                .testTag("live_class_setup_button")
-                        ) {
-                            Text(
-                                text = "إعداد الجدول ⚙️",
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Black),
-                                color = Color.White,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        // 2. Scope Selector Banner
+        // 1. الأولوية الأولى: شريط اختيار المرحلة والصف (Scope Selector Banner)
         ScopeSelectorBanner(
             state = state,
             filteredCount = filteredCount,
@@ -335,167 +107,45 @@ fun DashboardScreen(
             onSelectStage = onSelectStage
         )
 
-        // 3. Stats Grid (2x2)
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                StatCard(
-                    valueText = stats.total.toString(),
-                    labelText = state.currentStage.name,
-                    icon = Icons.Default.Groups,
-                    valueColor = if (state.darkMode) Color.White else Slate900,
-                    accentColor = Indigo500,
-                    cardBg = cardBg,
-                    cardBorder = cardBorder,
-                    modifier = Modifier.weight(1f)
-                )
-                StatCard(
-                    valueText = "${stats.rate}%",
-                    labelText = stats.labelText,
-                    icon = Icons.AutoMirrored.Filled.TrendingUp,
-                    valueColor = Emerald500,
-                    accentColor = Emerald500,
-                    cardBg = cardBg,
-                    cardBorder = cardBorder,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                StatCard(
-                    valueText = stats.passed.toString(),
-                    labelText = "الناجحون",
-                    icon = Icons.Default.CheckCircle,
-                    valueColor = Blue500,
-                    accentColor = Blue500,
-                    cardBg = cardBg,
-                    cardBorder = cardBorder,
-                    modifier = Modifier.weight(1f)
-                )
-                StatCard(
-                    valueText = stats.failed.toString(),
-                    labelText = "المكملون / الراسبون",
-                    icon = Icons.Default.Warning,
-                    valueColor = Rose500,
-                    accentColor = Rose500,
-                    cardBg = cardBg,
-                    cardBorder = cardBorder,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
-
-        // 4. Random Student Dice & Top Students Certificates
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(Brush.horizontalGradient(listOf(Purple600, Indigo600)))
-                    .clickable { onPickRandomStudent() }
-                    .padding(horizontal = 14.dp, vertical = 14.dp)
-                    .testTag("random_dice_button")
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Casino,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Text(
-                            text = "قرعة عشوائية",
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Black),
-                            color = Color.White
-                        )
-                    }
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-            }
-
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(Brush.horizontalGradient(listOf(Amber500, Color(0xFFEA580C))))
-                    .clickable { onOpenCertificates() }
-                    .padding(horizontal = 14.dp, vertical = 14.dp)
-                    .testTag("top_certificates_button")
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.EmojiEvents,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Text(
-                            text = "شهادات الأوائل",
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Black),
-                            color = Color.White
-                        )
-                    }
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-            }
-        }
-
-        // 5. Grading & Reports Card (رصد الدرجات والتقارير)
+        // 2. الأولوية الثانية: رصد الدرجات والتقارير (Grading & Reports Card)
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(24.dp),
+            shape = RoundedCornerShape(22.dp),
             color = cardBg,
             border = androidx.compose.foundation.BorderStroke(1.dp, cardBorder),
             shadowElevation = 2.dp
         ) {
             Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(
-                    text = "رصد الدرجات والتقارير",
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Black),
-                    color = if (state.darkMode) Color.White else Slate900
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(1.dp)
-                        .background(cardBorder)
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(9.dp)
+                                .clip(CircleShape)
+                                .background(Indigo600)
+                        )
+                        Text(
+                            text = "رصد الدرجات والتقارير",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Black),
+                            color = if (state.darkMode) Color.White else Slate900
+                        )
+                    }
+                    Text(
+                        text = if (state.globalSec.isEmpty()) "كل الشعب ($filteredCount طالب)" else "شعبة ${state.globalSec} ($filteredCount طالب)",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                        color = Indigo500
+                    )
+                }
 
                 val secOptions = listOf("" to "كل الشعب") + state.stageSections.map { it to "شعبة ($it)" }
                 val subOptions = listOf("" to "اختر المادة...") + state.currentStage.subjects.map { it to it }
@@ -557,6 +207,365 @@ fun DashboardScreen(
                         tag = "export_excel_button",
                         onClick = onExportExcel,
                         modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+
+        // 3. الأولوية الثالثة: إحصائيات الصف ونسب النجاح (Stats Grid 2x2)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                StatCard(
+                    valueText = stats.total.toString(),
+                    labelText = state.currentStage.name,
+                    icon = Icons.Default.Groups,
+                    valueColor = if (state.darkMode) Color.White else Slate900,
+                    accentColor = Indigo500,
+                    cardBg = cardBg,
+                    cardBorder = cardBorder,
+                    modifier = Modifier.weight(1f)
+                )
+                StatCard(
+                    valueText = "${stats.rate}%",
+                    labelText = stats.labelText,
+                    icon = Icons.AutoMirrored.Filled.TrendingUp,
+                    valueColor = Emerald500,
+                    accentColor = Emerald500,
+                    cardBg = cardBg,
+                    cardBorder = cardBorder,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                StatCard(
+                    valueText = stats.passed.toString(),
+                    labelText = "الناجحون",
+                    icon = Icons.Default.CheckCircle,
+                    valueColor = Blue500,
+                    accentColor = Blue500,
+                    cardBg = cardBg,
+                    cardBorder = cardBorder,
+                    modifier = Modifier.weight(1f)
+                )
+                StatCard(
+                    valueText = stats.failed.toString(),
+                    labelText = "المكملون / الراسبون",
+                    icon = Icons.Default.Warning,
+                    valueColor = Rose500,
+                    accentColor = Rose500,
+                    cardBg = cardBg,
+                    cardBorder = cardBorder,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+
+        // 4. الأولوية الرابعة: خانة الحصة الحالية بحجم مدمج ومصغر (Compact Live Lesson Strip)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .background(Brush.horizontalGradient(listOf(Indigo900, Purple900)))
+                .border(1.dp, Indigo600.copy(alpha = 0.55f), RoundedCornerShape(18.dp))
+                .padding(horizontal = 12.dp, vertical = 10.dp)
+        ) {
+            val scheduled = liveLesson.scheduledClass
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Schedule,
+                            contentDescription = null,
+                            tint = Amber400,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Text(
+                            text = "الحصة الحالية (${liveLesson.dayName})",
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = FontWeight.Black,
+                                fontSize = 11.5.sp
+                            ),
+                            color = Color.White,
+                            maxLines = 1
+                        )
+                        Text(
+                            text = "• ${liveLesson.startTime}-${liveLesson.endTime}",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 10.sp
+                            ),
+                            color = Slate300,
+                            maxLines = 1
+                        )
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(
+                                    if (state.notificationSettings.enabled) Emerald500.copy(alpha = 0.25f)
+                                    else Color.White.copy(alpha = 0.12f)
+                                )
+                                .border(
+                                    1.dp,
+                                    if (state.notificationSettings.enabled) Emerald500 else Color.White.copy(alpha = 0.25f),
+                                    CircleShape
+                                )
+                                .clickable { onTriggerLessonAlert() }
+                                .padding(horizontal = 7.dp, vertical = 2.dp)
+                                .testTag("live_lesson_alert_button")
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (state.notificationSettings.enabled) {
+                                        Icons.Default.NotificationsActive
+                                    } else {
+                                        Icons.Default.NotificationsOff
+                                    },
+                                    contentDescription = "تنبيه الحصة",
+                                    tint = if (state.notificationSettings.enabled) Color(0xFF6EE7B7) else Slate300,
+                                    modifier = Modifier.size(12.dp)
+                                )
+                                Text(
+                                    text = "تنبيه",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.Black,
+                                        fontSize = 9.5.sp
+                                    ),
+                                    color = Color.White
+                                )
+                            }
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(Amber400)
+                                .padding(horizontal = 7.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = liveLesson.lessonOrdinalName,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = 10.sp
+                                ),
+                                color = Slate900
+                            )
+                        }
+                    }
+                }
+
+                if (scheduled != null && scheduled.subject.isNotBlank()) {
+                    val schedDept = state.settings.structure.getOrElse(scheduled.deptIdx) { state.currentDept }
+                    val schedStage = schedDept.stages.getOrElse(scheduled.stageIdx) { state.currentStage }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(1.dp)
+                        ) {
+                            Text(
+                                text = "${scheduled.subject}${if (scheduled.lessonTitle.isNotBlank()) " • ${scheduled.lessonTitle}" else ""}",
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = 12.5.sp
+                                ),
+                                color = Color(0xFFFDE047),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "🏫 ${schedStage.name} • شعبة (${scheduled.section})",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 10.sp
+                                ),
+                                color = Slate300,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(9.dp))
+                                    .background(Emerald500)
+                                    .clickable { onJumpToLiveClass() }
+                                    .padding(horizontal = 10.dp, vertical = 5.dp)
+                                    .testTag("live_class_enter_button")
+                            ) {
+                                Text(
+                                    text = "دخول 🚀",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.Black,
+                                        fontSize = 10.5.sp
+                                    ),
+                                    color = Color.White
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(9.dp))
+                                    .background(Color.White.copy(alpha = 0.14f))
+                                    .clickable { onOpenSchedule() }
+                                    .padding(horizontal = 8.dp, vertical = 5.dp)
+                            ) {
+                                Text(
+                                    text = "الجدول 📅",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 10.sp
+                                    ),
+                                    color = Color.White
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "${liveLesson.lessonOrdinalName} — غير معيّنة في الجدول",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 10.5.sp
+                            ),
+                            color = Slate300,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(9.dp))
+                                .background(Color.White.copy(alpha = 0.18f))
+                                .clickable { onOpenSchedule() }
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                                .testTag("live_class_setup_button")
+                        ) {
+                            Text(
+                                text = "إعداد الجدول ⚙️",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = 10.sp
+                                ),
+                                color = Color.White
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 5. الأولوية الخامسة: الأدوات التفاعلية (القرعة العشوائية وشهادات الأوائل)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Brush.horizontalGradient(listOf(Purple600, Indigo600)))
+                    .clickable { onPickRandomStudent() }
+                    .padding(horizontal = 12.dp, vertical = 12.dp)
+                    .testTag("random_dice_button")
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Casino,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = "قرعة عشوائية",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Black),
+                            color = Color.White
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(15.dp)
+                    )
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Brush.horizontalGradient(listOf(Amber500, Color(0xFFEA580C))))
+                    .clickable { onOpenCertificates() }
+                    .padding(horizontal = 12.dp, vertical = 12.dp)
+                    .testTag("top_certificates_button")
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.EmojiEvents,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = "شهادات الأوائل",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Black),
+                            color = Color.White
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(15.dp)
                     )
                 }
             }

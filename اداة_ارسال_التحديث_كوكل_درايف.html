@@ -288,11 +288,11 @@
       <div class="grid-2">
         <div>
           <label for="versionName">رقم الإصدار الجديد (Version Name):</label>
-          <input type="text" id="versionName" class="ltr" value="4.4" placeholder="4.4" />
+          <input type="text" id="versionName" class="ltr" value="4.5" placeholder="4.5" />
         </div>
         <div>
-          <label for="versionCode">كود الإصدار الرقمي (أكبر من 16):</label>
-          <input type="number" id="versionCode" class="ltr" value="17" min="17" />
+          <label for="versionCode">كود الإصدار الرقمي (أكبر من 17):</label>
+          <input type="number" id="versionCode" class="ltr" value="18" min="18" />
         </div>
       </div>
 
@@ -329,8 +329,8 @@
     const BACKUP_CHANNEL = 'https://ntfy.sh/bousalat_alustadh_waad_ota_v2';
 
     const savedUrl = localStorage.getItem('waad_standalone_drive_url') || '';
-    const savedVer = localStorage.getItem('waad_standalone_ver') || '4.4';
-    const savedVerCode = localStorage.getItem('waad_standalone_ver_code') || '17';
+    const savedVer = localStorage.getItem('waad_standalone_ver') || '4.5';
+    const savedVerCode = localStorage.getItem('waad_standalone_ver_code') || '18';
     const savedNotes = localStorage.getItem('waad_standalone_notes') || '';
 
     if (savedUrl) document.getElementById('driveUrl').value = savedUrl;
@@ -408,8 +408,8 @@
 
     async function broadcastUpdateToAllUsers() {
       const raw = document.getElementById('driveUrl').value.trim();
-      const ver = document.getElementById('versionName').value.trim() || '4.4';
-      const verCode = parseInt(document.getElementById('versionCode').value || '17', 10) || 17;
+      const ver = document.getElementById('versionName').value.trim() || '4.5';
+      const verCode = parseInt(document.getElementById('versionCode').value || '18', 10) || 18;
       const notes = document.getElementById('releaseNotes').value.trim();
 
       if (!raw) {

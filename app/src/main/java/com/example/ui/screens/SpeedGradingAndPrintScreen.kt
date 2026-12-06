@@ -390,19 +390,30 @@ fun SpeedGradingScreen(
         }
 
         if (currentStudent != null) {
+            val isCurrentIntisab = state.maxAllowedGrade != 10 &&
+                WaadCalculator.isStudentIntisab(currentStudent.id, state.studentTags)
             val stdGrades = state.grades["${currentStudent.id}_${state.globalSub}"] ?: SubjectGrades()
-            val calcRes = remember(stdGrades, state.maxAllowedGrade) {
-                WaadCalculator.calculateResults(stdGrades, state.maxAllowedGrade)
+            val calcRes = remember(stdGrades, state.maxAllowedGrade, isCurrentIntisab) {
+                WaadCalculator.calculateResults(stdGrades, state.maxAllowedGrade, isCurrentIntisab)
             }
             val mIdx = activeTab.removePrefix("m").toIntOrNull() ?: 1
             val startFieldNum = (mIdx - 1) * 3 + 1
             val v1Str = stdGrades.getField("v$startFieldNum")
             val v2Str = stdGrades.getField("v${startFieldNum + 1}")
             val v3Str = stdGrades.getField("v${startFieldNum + 2}")
-            val hasAnyInActiveMonth = v1Str.isNotBlank() || v2Str.isNotBlank() || v3Str.isNotBlank()
-            val liveMonthSum = (v1Str.toIntOrNull() ?: 0) +
-                (v2Str.toIntOrNull() ?: 0) +
-                (v3Str.toIntOrNull() ?: 0)
+            val hasAnyInActiveMonth = if (isCurrentIntisab) {
+                v3Str.isNotBlank()
+            } else {
+                v1Str.isNotBlank() || v2Str.isNotBlank() || v3Str.isNotBlank()
+            }
+            val liveMonthSum = if (isCurrentIntisab) {
+                val rawW = v3Str.toIntOrNull()
+                if (rawW != null) WaadCalculator.convertIntisabWrittenTo100(rawW) else 0
+            } else {
+                (v1Str.toIntOrNull() ?: 0) +
+                    (v2Str.toIntOrNull() ?: 0) +
+                    (v3Str.toIntOrNull() ?: 0)
+            }
             val displayTabTotal = if (isMonthlyTab) {
                 liveMonthSum
             } else {
@@ -410,8 +421,9 @@ fun SpeedGradingScreen(
             }
             val isPassingTab = displayTabTotal >= state.failThreshold
 
+            val effectiveSubIdx = if (isMonthlyTab && isCurrentIntisab) 2 else activeSubFieldIdx
             val currentFieldName = if (isMonthlyTab) {
-                "v${startFieldNum + activeSubFieldIdx}"
+                "v${startFieldNum + effectiveSubIdx}"
             } else {
                 activeTab
             }
@@ -425,10 +437,11 @@ fun SpeedGradingScreen(
                 if (accepted) {
                     isFreshFieldSelection = false
                     if (autoAdvanceEnabled) {
+                        val fieldCap = if (isMonthlyTab && isCurrentIntisab) 80 else state.maxAllowedGrade
                         val shouldAutoAdvance = if (state.maxAllowedGrade == 10) {
                             num >= 2 || num == 0 || candidate.length >= 2
                         } else {
-                            candidate.length >= 2 && (num * 10 > state.maxAllowedGrade)
+                            candidate.length >= 2 && (num * 10 > fieldCap)
                         }
                         if (shouldAutoAdvance) {
                             onAdvanceField()
@@ -508,11 +521,30 @@ fun SpeedGradingScreen(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                                Text(
-                                    text = "شعبة (${currentStudent.section})",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = Indigo500
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = "شعبة (${currentStudent.section})",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = Indigo500
+                                    )
+                                    if (isCurrentIntisab) {
+                                        Text(
+                                            text = "🏠 انتساب (من 80 ⬅️ 100)",
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontWeight = FontWeight.Black,
+                                                fontSize = 10.sp
+                                            ),
+                                            color = Color.White,
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .background(Purple600)
+                                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
                             }
                         }
 
@@ -719,104 +751,184 @@ fun SpeedGradingScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     if (isMonthlyTab) {
-                        // A. 3 Clearly Bordered Grade Input Boxes (يومي | عملي | تحريري)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            listOf(
-                                Triple(0, "يومي", skyAccent),
-                                Triple(1, "عملي", violetAccent),
-                                Triple(2, "تحريري", amberAccent)
-                            ).forEach { (i, fieldLabel, fieldAccent) ->
-                                val fieldName = "v${startFieldNum + i}"
-                                val currentVal = stdGrades.getField(fieldName)
-                                val isTarget = activeSubFieldIdx == i
-
-                                InteractiveGradeFieldBox(
-                                    stepNum = i + 1,
-                                    label = fieldLabel,
-                                    value = currentVal,
-                                    isSelected = isTarget,
-                                    accentColor = fieldAccent,
-                                    darkMode = state.darkMode,
-                                    cardBg = if (state.darkMode) Slate900 else Slate50,
-                                    cardBorder = cardBorder,
-                                    onClick = { onUpdateSpeedConfig(null, null, i) },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("grade_input_$fieldName")
-                                )
-                            }
-                        }
-
-                        // B. Separate Full-Width Bordered Month Total Box (مفروز بحدود واضحة ومستقلة)
-                        val totalBorderColor = if (isPassingTab) Emerald500 else Rose500
-                        val totalBgColor = if (isPassingTab) {
-                            Emerald500.copy(alpha = if (state.darkMode) 0.16f else 0.1f)
-                        } else {
-                            Rose500.copy(alpha = if (state.darkMode) 0.16f else 0.1f)
-                        }
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(totalBgColor)
-                                .border(1.8.dp, totalBorderColor, RoundedCornerShape(12.dp))
-                                .padding(horizontal = 12.dp, vertical = 7.dp)
-                                .testTag("speed_month_total_box"),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                        if (isCurrentIntisab) {
+                            // Intisab student: Exempt from daily grade — Written out of 80 auto-converted to 100
+                            val writtenFieldName = "v${startFieldNum + 2}"
+                            val totalBorderColor = if (isPassingTab) Emerald500 else Rose500
                             Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = "مجموع الشهر:",
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Black),
-                                    color = if (state.darkMode) Color.White else Slate900
-                                )
-                                Box(
+                                Column(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(
-                                            if (autoAdvanceEnabled) Indigo500.copy(alpha = 0.15f)
-                                            else Slate500.copy(alpha = 0.15f)
-                                        )
-                                        .border(
-                                            1.dp,
-                                            if (autoAdvanceEnabled) Indigo500 else Slate400,
-                                            RoundedCornerShape(8.dp)
-                                        )
-                                        .clickable { autoAdvanceEnabled = !autoAdvanceEnabled }
-                                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                                        .weight(1.1f)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(amberAccent.copy(alpha = if (state.darkMode) 0.14f else 0.10f))
+                                        .border(2.2.dp, amberAccent, RoundedCornerShape(14.dp))
+                                        .clickable { onUpdateSpeedConfig(null, null, 2) }
+                                        .padding(10.dp)
+                                        .testTag("grade_input_$writtenFieldName"),
+                                    horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
                                     Text(
-                                        text = if (autoAdvanceEnabled) "انتقال تلقائي: مفعل ✓" else "انتقال تلقائي: متوقف",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = if (autoAdvanceEnabled) (if (state.darkMode) Indigo400 else Indigo600) else Slate400
+                                        text = "التحريري (من 80)",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Black),
+                                        color = amberAccent
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 4.dp)
+                                            .height(1.dp)
+                                            .background(amberAccent.copy(alpha = 0.35f))
+                                    )
+                                    Text(
+                                        text = v3Str.ifBlank { "-" },
+                                        style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Black),
+                                        color = if (state.darkMode) Color.White else Slate900
+                                    )
+                                    Text(
+                                        text = "اليومي: معفي 🏠",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.sp),
+                                        color = Purple600
+                                    )
+                                }
+
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(totalBorderColor.copy(alpha = if (state.darkMode) 0.16f else 0.10f))
+                                        .border(2.dp, totalBorderColor, RoundedCornerShape(14.dp))
+                                        .padding(10.dp)
+                                        .testTag("speed_month_total_box"),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Text(
+                                        text = "الدرجة المحوّلة (من 100)",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
+                                        color = totalBorderColor
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 4.dp)
+                                            .height(1.dp)
+                                            .background(totalBorderColor.copy(alpha = 0.35f))
+                                    )
+                                    Text(
+                                        text = if (hasAnyInActiveMonth) "$liveMonthSum / 100" else "- / 100",
+                                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Black),
+                                        color = totalBorderColor
+                                    )
+                                    Text(
+                                        text = "تحويل تلقائي (× 100 ÷ 80)",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 9.sp),
+                                        color = if (state.darkMode) Slate300 else Slate600
+                                    )
+                                }
+                            }
+                        } else {
+                            // A. 3 Clearly Bordered Grade Input Boxes (يومي | عملي | تحريري)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                listOf(
+                                    Triple(0, "يومي", skyAccent),
+                                    Triple(1, "عملي", violetAccent),
+                                    Triple(2, "تحريري", amberAccent)
+                                ).forEach { (i, fieldLabel, fieldAccent) ->
+                                    val fieldName = "v${startFieldNum + i}"
+                                    val currentVal = stdGrades.getField(fieldName)
+                                    val isTarget = activeSubFieldIdx == i
+
+                                    InteractiveGradeFieldBox(
+                                        stepNum = i + 1,
+                                        label = fieldLabel,
+                                        value = currentVal,
+                                        isSelected = isTarget,
+                                        accentColor = fieldAccent,
+                                        darkMode = state.darkMode,
+                                        cardBg = if (state.darkMode) Slate900 else Slate50,
+                                        cardBorder = cardBorder,
+                                        onClick = { onUpdateSpeedConfig(null, null, i) },
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("grade_input_$fieldName")
                                     )
                                 }
                             }
 
-                            Box(
+                            // B. Separate Full-Width Bordered Month Total Box (مفروز بحدود واضحة ومستقلة)
+                            val totalBorderColor = if (isPassingTab) Emerald500 else Rose500
+                            val totalBgColor = if (isPassingTab) {
+                                Emerald500.copy(alpha = if (state.darkMode) 0.16f else 0.1f)
+                            } else {
+                                Rose500.copy(alpha = if (state.darkMode) 0.16f else 0.1f)
+                            }
+
+                            Row(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(9.dp))
-                                    .background(if (state.darkMode) Slate900 else Color.White)
-                                    .border(1.5.dp, totalBorderColor, RoundedCornerShape(9.dp))
-                                    .padding(horizontal = 14.dp, vertical = 4.dp)
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(totalBgColor)
+                                    .border(1.8.dp, totalBorderColor, RoundedCornerShape(12.dp))
+                                    .padding(horizontal = 12.dp, vertical = 7.dp)
+                                    .testTag("speed_month_total_box"),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = "${if (hasAnyInActiveMonth) liveMonthSum else 0} / ${state.maxAllowedGrade}",
-                                    style = MaterialTheme.typography.titleMedium.copy(
-                                        fontWeight = FontWeight.Black,
-                                        fontSize = 18.sp
-                                    ),
-                                    color = totalBorderColor
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = "مجموع الشهر:",
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Black),
+                                        color = if (state.darkMode) Color.White else Slate900
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(
+                                                if (autoAdvanceEnabled) Indigo500.copy(alpha = 0.15f)
+                                                else Slate500.copy(alpha = 0.15f)
+                                            )
+                                            .border(
+                                                1.dp,
+                                                if (autoAdvanceEnabled) Indigo500 else Slate400,
+                                                RoundedCornerShape(8.dp)
+                                            )
+                                            .clickable { autoAdvanceEnabled = !autoAdvanceEnabled }
+                                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                                    ) {
+                                        Text(
+                                            text = if (autoAdvanceEnabled) "انتقال تلقائي: مفعل ✓" else "انتقال تلقائي: متوقف",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = if (autoAdvanceEnabled) (if (state.darkMode) Indigo400 else Indigo600) else Slate400
+                                        )
+                                    }
+                                }
+
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(9.dp))
+                                        .background(if (state.darkMode) Slate900 else Color.White)
+                                        .border(1.5.dp, totalBorderColor, RoundedCornerShape(9.dp))
+                                        .padding(horizontal = 14.dp, vertical = 4.dp)
+                                ) {
+                                    Text(
+                                        text = "${if (hasAnyInActiveMonth) liveMonthSum else 0} / ${state.maxAllowedGrade}",
+                                        style = MaterialTheme.typography.titleMedium.copy(
+                                            fontWeight = FontWeight.Black,
+                                            fontSize = 18.sp
+                                        ),
+                                        color = totalBorderColor
+                                    )
+                                }
                             }
                         }
                     } else {
@@ -903,15 +1015,19 @@ fun SpeedGradingScreen(
                         activeAccent = activeFieldAccent,
                         maxAllowedGrade = state.maxAllowedGrade,
                         nextStepLabel = if (isMonthlyTab) {
-                            when (activeSubFieldIdx) {
-                                0 -> "تثبيت اليومي ⬅️ الانتقال للعملي"
-                                1 -> "تثبيت العملي ⬅️ الانتقال للتحريري"
-                                else -> "تثبيت التحريري ⬅️ الطالب التالي ✅"
+                            if (isCurrentIntisab) {
+                                "تثبيت التحريري (80 ⬅️ 100) ⬅️ الطالب التالي ✅"
+                            } else {
+                                when (activeSubFieldIdx) {
+                                    0 -> "تثبيت اليومي ⬅️ الانتقال للعملي"
+                                    1 -> "تثبيت العملي ⬅️ الانتقال للتحريري"
+                                    else -> "تثبيت التحريري ⬅️ الطالب التالي ✅"
+                                }
                             }
                         } else {
                             "تثبيت الدرجة ⬅️ الطالب التالي ✅"
                         },
-                        isLastFieldInStudent = !isMonthlyTab || activeSubFieldIdx == 2,
+                        isLastFieldInStudent = !isMonthlyTab || isCurrentIntisab || activeSubFieldIdx == 2,
                         onDigitClick = { handleKeypadDigit(it.toString()) },
                         onFullTenClick = { handleQuickPresetNumber(10) },
                         onBackspaceClick = { handleBackspace() },
@@ -1538,7 +1654,7 @@ fun OfficialPrintPreviewScreen(
 
     val activeSub = state.globalSub.ifBlank { state.currentStage.subjects.firstOrNull() ?: "---" }
 
-    var templateType by remember { mutableStateOf("annual") } // "annual", "monthly", "attendance", "blank_roster"
+    var templateType by remember { mutableStateOf("annual") } // "annual", "monthly", "written_only", "attendance", "blank_roster"
     var monthKey by remember { mutableStateOf("m1") } // "m1", "m2", "m3", "m4"
     var colorTheme by remember { mutableStateOf(true) }
     var isLandscape by remember { mutableStateOf(true) }
@@ -1548,12 +1664,24 @@ fun OfficialPrintPreviewScreen(
     var sortOrder by remember { mutableStateOf("alpha") } // "alpha", "top_score", "passed_only", "failed_only"
     var isControlPanelExpanded by remember { mutableStateOf(true) }
 
-    val sortedStudents = remember(filteredStudents, sortOrder, activeSub, state.grades, state.maxAllowedGrade, state.failThreshold) {
+    val sortedStudents = remember(filteredStudents, sortOrder, templateType, monthKey, activeSub, state.grades, state.maxAllowedGrade, state.failThreshold) {
         when (sortOrder) {
-            "top_score" -> filteredStudents.sortedByDescending { s ->
-                val res = calculateResult(s.id, activeSub)
-                val effectiveSaei = min(state.maxAllowedGrade, res.saei + res.qarar)
-                res.secondRoundResult ?: if (res.hasFinalResult) res.finalResult else effectiveSaei
+            "top_score" -> if (templateType == "written_only") {
+                val mIdx = monthKey.removePrefix("m").toIntOrNull()?.coerceIn(1, 4) ?: 1
+                val startField = (mIdx - 1) * 3 + 1
+                filteredStudents.sortedByDescending { s ->
+                    val g = state.grades["${s.id}_$activeSub"] ?: SubjectGrades()
+                    val raw = g.getField("v${startField + 2}").ifBlank {
+                        if (state.maxAllowedGrade == 10) g.getField("v$startField") else ""
+                    }
+                    raw.toIntOrNull() ?: -1
+                }
+            } else {
+                filteredStudents.sortedByDescending { s ->
+                    val res = calculateResult(s.id, activeSub)
+                    val effectiveSaei = min(state.maxAllowedGrade, res.saei + res.qarar)
+                    res.secondRoundResult ?: if (res.hasFinalResult) res.finalResult else effectiveSaei
+                }
             }
             "passed_only" -> filteredStudents.filter { s ->
                 val res = calculateResult(s.id, activeSub)
@@ -1571,17 +1699,17 @@ fun OfficialPrintPreviewScreen(
         }
     }
 
+    val monthDisplayLabel = when (monthKey) {
+        "m1" -> "الفصل الأول - الشهر الأول"
+        "m2" -> "الفصل الأول - الشهر الثاني"
+        "m3" -> "الفصل الثاني - الشهر الأول"
+        "m4" -> "الفصل الثاني - الشهر الثاني"
+        else -> "المتابعة الشهرية"
+    }
+
     val reportTitle = when (templateType) {
-        "monthly" -> {
-            val mLabel = when (monthKey) {
-                "m1" -> "الفصل الأول - الشهر الأول"
-                "m2" -> "الفصل الأول - الشهر الثاني"
-                "m3" -> "الفصل الثاني - الشهر الأول"
-                "m4" -> "الفصل الثاني - الشهر الثاني"
-                else -> "المتابعة الشهرية"
-            }
-            "سجل المتابعة اليومي والشهري التفصيلي ($mLabel)"
-        }
+        "monthly" -> "سجل المتابعة اليومي والشهري التفصيلي ($monthDisplayLabel)"
+        "written_only" -> "كشف أسماء الطلاب ودرجات الامتحان التحريري ($monthDisplayLabel)"
         "attendance" -> "سجل الحضور والغياب والإنذارات الوزاري الرسمي"
         "blank_roster" -> "سجل الرصد الورقي الفارغ (قائمة الدرجات والمتابعة الصفية)"
         else -> "سجل درجات الطلاب السنوي الشامل"
@@ -1780,6 +1908,7 @@ fun OfficialPrintPreviewScreen(
                         val templates = listOf(
                             "annual" to "📊 السجل السنوي (14 عموداً)",
                             "monthly" to "📝 سجل المتابعة الشهري",
+                            "written_only" to "✍️ الاسم ودرجة التحريري فقط",
                             "attendance" to "📅 سجل الغياب والإنذارات",
                             "blank_roster" to "🗒️ سجل ورقي فارغ للرصد"
                         )
@@ -1802,8 +1931,8 @@ fun OfficialPrintPreviewScreen(
                         }
                     }
 
-                    // Conditional Sub-controls for Monthly or Blank Roster
-                    if (templateType == "monthly") {
+                    // Conditional Sub-controls for Monthly, Written-Only, or Blank Roster
+                    if (templateType == "monthly" || templateType == "written_only") {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -2120,13 +2249,18 @@ fun OfficialPrintPreviewScreen(
 
                                     sortedStudents.forEachIndexed { idx, std ->
                                         val g = state.grades["${std.id}_$activeSub"] ?: SubjectGrades()
-                                        val vDaily = g.getField("v$startField").toIntOrNull()
-                                        val vPrac = g.getField("v${startField + 1}").toIntOrNull()
+                                        val isIntisab = state.maxAllowedGrade != 10 && WaadCalculator.isStudentIntisab(std.id, state.studentTags)
+                                        val vDaily = if (isIntisab) null else g.getField("v$startField").toIntOrNull()
+                                        val vPrac = if (isIntisab) null else g.getField("v${startField + 1}").toIntOrNull()
                                         val vWrit = g.getField("v${startField + 2}").toIntOrNull()
-                                        val hasAny = vDaily != null || vPrac != null || vWrit != null
-                                        val sum = (vDaily ?: 0) + (vPrac ?: 0) + (vWrit ?: 0)
+                                        val hasAny = if (isIntisab) vWrit != null else (vDaily != null || vPrac != null || vWrit != null)
+                                        val sum = if (isIntisab) {
+                                            if (vWrit != null) WaadCalculator.convertIntisabWrittenTo100(vWrit) else 0
+                                        } else {
+                                            (vDaily ?: 0) + (vPrac ?: 0) + (vWrit ?: 0)
+                                        }
                                         val hwMiss = state.missingHomework["${std.id}_$activeSub"] ?: 0
-                                        val absCount = state.attendance.count { (k, v) -> k.startsWith("${std.id}_") && v == "absent" }
+                                        val absCount = if (isIntisab) 0 else state.attendance.count { (k, v) -> k.startsWith("${std.id}_") && v == "absent" }
                                         val evalLabel = if (!hasAny) "-" else when {
                                             sum >= (state.maxAllowedGrade * 0.9).toInt() -> "امتياز 🌟"
                                             sum >= (state.maxAllowedGrade * 0.8).toInt() -> "جيد جداً"
@@ -2142,23 +2276,66 @@ fun OfficialPrintPreviewScreen(
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             PrintCell("${idx + 1}", 34.dp)
-                                            PrintCell(std.name, 165.dp, alignRight = true)
+                                            PrintCell(if (isIntisab) "${std.name} (انتساب)" else std.name, 165.dp, alignRight = true)
                                             PrintCell(std.section, 48.dp)
-                                            PrintCell("${vDaily ?: "-"}", 58.dp)
-                                            PrintCell("${vPrac ?: "-"}", 58.dp)
-                                            PrintCell("${vWrit ?: "-"}", 64.dp)
+                                            PrintCell(if (isIntisab) "معفي 🏠" else "${vDaily ?: "-"}", 58.dp)
+                                            PrintCell(if (isIntisab) "-" else "${vPrac ?: "-"}", 58.dp)
+                                            PrintCell(if (isIntisab && vWrit != null) "$vWrit/80" else "${vWrit ?: "-"}", 64.dp)
                                             PrintCell(if (hasAny) "$sum" else "-", 82.dp, textColor = sumTxtColor)
                                             PrintCell(
-                                                if (hwMiss > 0) "$hwMiss نقص" else "ملتزم ✓",
+                                                if (isIntisab) "معفي" else if (hwMiss > 0) "$hwMiss نقص" else "ملتزم ✓",
                                                 74.dp,
-                                                textColor = if (colorTheme && hwMiss > 0) Amber500 else Color.Black
+                                                textColor = if (colorTheme && !isIntisab && hwMiss > 0) Amber500 else Color.Black
                                             )
                                             PrintCell(
-                                                if (absCount > 0) "$absCount يوم" else "0",
+                                                if (isIntisab) "معفي" else if (absCount > 0) "$absCount يوم" else "0",
                                                 64.dp,
-                                                textColor = if (colorTheme && absCount > 0) Rose600 else Color.Black
+                                                textColor = if (colorTheme && !isIntisab && absCount > 0) Rose600 else Color.Black
                                             )
                                             PrintCell(evalLabel, 88.dp, textColor = sumTxtColor)
+                                        }
+                                    }
+                                }
+
+                                "written_only" -> {
+                                    val mIdx = monthKey.removePrefix("m").toIntOrNull()?.coerceIn(1, 4) ?: 1
+                                    val startField = (mIdx - 1) * 3 + 1
+                                    Row(
+                                        modifier = Modifier.background(headerBg),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        PrintCell("ت", 42.dp, isHeader = true)
+                                        PrintCell("اسم الطالب", 220.dp, isHeader = true, alignRight = true)
+                                        PrintCell("درجة التحريري", 145.dp, isHeader = true)
+                                    }
+
+                                    sortedStudents.forEachIndexed { idx, std ->
+                                        val g = state.grades["${std.id}_$activeSub"] ?: SubjectGrades()
+                                        val isIntisab = state.maxAllowedGrade != 10 && WaadCalculator.isStudentIntisab(std.id, state.studentTags)
+                                        val writtenRaw = g.getField("v${startField + 2}").ifBlank {
+                                            if (state.maxAllowedGrade == 10) g.getField("v$startField") else ""
+                                        }
+                                        val vWrit = writtenRaw.toIntOrNull()
+                                        val displayWritten = if (isIntisab && vWrit != null) {
+                                            val conv = WaadCalculator.convertIntisabWrittenTo100(vWrit)
+                                            "$conv ($vWrit/80 انتساب)"
+                                        } else {
+                                            writtenRaw.ifBlank { "-" }
+                                        }
+                                        val rowBg = if (colorTheme && idx % 2 == 1) Slate50 else Color.Transparent
+                                        val gradeColor = if (!colorTheme || vWrit == null) Color.Black else if (isIntisab) Purple600 else Indigo600
+
+                                        Row(
+                                            modifier = Modifier.background(rowBg),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            PrintCell("${idx + 1}", 42.dp)
+                                            PrintCell(if (isIntisab) "${std.name} (انتساب)" else std.name, 220.dp, alignRight = true)
+                                            PrintCell(
+                                                text = displayWritten,
+                                                width = 145.dp,
+                                                textColor = gradeColor
+                                            )
                                         }
                                     }
                                 }
