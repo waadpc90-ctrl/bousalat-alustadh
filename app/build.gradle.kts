@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.alwaadsmart.wbvqkz"
     minSdk = 24
     targetSdk = 36
-    versionCode = 18
-    versionName = "4.5"
+    versionCode = 19
+    versionName = "4.5.1"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     ndk {

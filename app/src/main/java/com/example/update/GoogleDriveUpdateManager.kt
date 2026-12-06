@@ -99,9 +99,9 @@ import java.util.Locale
 
 data class DriveUpdateConfig(
     val driveUrl: String = "",
-    val targetVersionName: String = "4.5",
-    val targetVersionCode: Int = 18,
-    val releaseNotes: String = "تحديث v4.5: إضافة ميزة نقل الطالب بين الشعب مع كافة درجاته وسجلاته، مع تحسينات شاملة للأداء والأمان.",
+    val targetVersionName: String = "4.5.1",
+    val targetVersionCode: Int = 19,
+    val releaseNotes: String = "تحديث v4.5.1: طباعة كشف التحريري بصفحة A4 واحدة بدون معادلة الانتساب مع زر ترقية العام الدراسي.",
     val showPromptOnStartup: Boolean = false,
     val isMandatory: Boolean = false,
     val isUpdateDialogOpen: Boolean = false,
@@ -137,8 +137,8 @@ data class ApkDownloadOutcome(
 )
 
 object GoogleDriveUpdateManager {
-    const val CURRENT_APP_VERSION_NAME = "4.5"
-    const val CURRENT_APP_VERSION_CODE = 18
+    const val CURRENT_APP_VERSION_NAME = "4.5.1"
+    const val CURRENT_APP_VERSION_CODE = 19
     private const val APK_FILE_NAME = "bousalat_alustadh_update.apk"
 
     // Shared remote broadcast channels between the standalone admin tool and all installed user apps

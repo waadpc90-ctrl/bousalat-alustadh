@@ -3043,7 +3043,7 @@ class WaadViewModel(
                         val wNum = wRaw.toIntOrNull()
                         if (isIntisab && wNum != null) {
                             val conv = WaadCalculator.convertIntisabWrittenTo100(wNum)
-                            append("${idx + 1}. ${s.name} (انتساب 🏠) ⬅️ التحريري: $conv/100 ($wNum/80)\n")
+                            append("${idx + 1}. ${s.name} (انتساب 🏠) ⬅️ التحريري: $conv\n")
                         } else {
                             append("${idx + 1}. ${s.name} ⬅️ التحريري: ${wRaw.ifBlank { "-" }}\n")
                         }

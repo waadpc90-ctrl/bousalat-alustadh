@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>بوصلة الأستاذ v4.5</title>
+    <title>بوصلة الأستاذ v4.5.1</title>
     <!-- iOS & Safari PWA Fullscreen Standalone Meta Tags -->
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -886,8 +886,8 @@
         // ============================================================
         // PART 2: DATA MODEL, IRAQI MINISTRY CALCULATOR & STATE ENGINE
         // ============================================================
-        const APP_VERSION_NAME = "4.5";
-        const APP_VERSION_CODE = 18;
+        const APP_VERSION_NAME = "4.5.1";
+        const APP_VERSION_CODE = 19;
         const STORAGE_KEY = "waad_compass_v44_ios_db";
         const WEEK_DAYS = ["الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس"];
         const BEHAVIOR_TAGS = [
@@ -5702,7 +5702,7 @@
                     const rawW = (g[`v${startField + 2}`] || "").toString().trim() || (maxG === 10 ? (g[`v${startField}`] || "").toString().trim() : "");
                     const wNum = rawW !== "" && !isNaN(parseInt(rawW, 10)) ? parseInt(rawW, 10) : null;
                     if (isIntisab && wNum !== null) {
-                        return `${idx + 1}. ${std.name} (انتساب 🏠) ⬅️ التحريري: ${convertIntisabWrittenTo100(wNum)}/100 (${wNum}/80)`;
+                        return `${idx + 1}. ${std.name} (انتساب 🏠) ⬅️ التحريري: ${convertIntisabWrittenTo100(wNum)}`;
                     }
                     return `${idx + 1}. ${std.name} ⬅️ التحريري: ${rawW || "-"}`;
                 }).join("\n");
@@ -6330,7 +6330,7 @@
         async function forceRefreshOfflineCache(showNotification = false) {
             if (!("caches" in window)) return;
             try {
-                const cache = await caches.open("bousalat-alustadh-v4.5-offline-v13");
+                const cache = await caches.open("bousalat-alustadh-v4.5-offline-v14");
                 const htmlHeaders = { "Content-Type": "text/html; charset=utf-8" };
                 let freshHtml = null;
 
