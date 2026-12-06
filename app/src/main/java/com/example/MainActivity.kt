@@ -480,6 +480,7 @@ fun WaadSmartApp(
                     },
                     onSecChange = vm::setGlobalSec,
                     onSubChange = vm::setGlobalSub,
+                    onStepAcademicYear = vm::stepAcademicYear,
                     onClosePrintMode = { vm.setPrintMode(false) }
                 )
             }
@@ -689,6 +690,7 @@ fun WaadSmartApp(
                                                 onSchoolChange = { vm.onSettingsFormChange(school = it) },
                                                 onTeacherChange = { vm.onSettingsFormChange(teacher = it) },
                                                 onYearChange = { vm.onSettingsFormChange(year = it) },
+                                                onStepAcademicYear = vm::stepAcademicYear,
                                                 onSaveOfficialSettings = vm::handleSaveSettingsForm,
                                                 onToggleDeleteMode = vm::toggleDeleteMode,
                                                 onSelectDept = vm::selectDepartment,
@@ -1013,6 +1015,7 @@ private fun triggerAndroidHtmlPrint(
                 }
                 val attrs = PrintAttributes.Builder()
                     .setMediaSize(mediaSize)
+                    .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
                     .build()
                 printManager?.print(jobName, adapter, attrs)
             }

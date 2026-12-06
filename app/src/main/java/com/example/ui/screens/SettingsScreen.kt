@@ -102,6 +102,7 @@ fun SettingsScreen(
     onSchoolChange: (String) -> Unit,
     onTeacherChange: (String) -> Unit,
     onYearChange: (String) -> Unit,
+    onStepAcademicYear: (Int) -> Unit = {},
     onSaveOfficialSettings: () -> Unit,
     onToggleDeleteMode: () -> Unit,
     onSelectDept: (Int) -> Unit,
@@ -669,27 +670,45 @@ fun SettingsScreen(
                                 colors = fieldColors,
                                 modifier = Modifier.fillMaxWidth()
                             )
+                            OutlinedTextField(
+                                value = state.settingsFormTeacher,
+                                onValueChange = onTeacherChange,
+                                label = { Text("اسم المدرس") },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Default.Person,
+                                        contentDescription = null,
+                                        tint = Indigo500,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                singleLine = true,
+                                shape = RoundedCornerShape(14.dp),
+                                colors = fieldColors,
+                                modifier = Modifier.fillMaxWidth()
+                            )
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                OutlinedTextField(
-                                    value = state.settingsFormTeacher,
-                                    onValueChange = onTeacherChange,
-                                    label = { Text("اسم المدرس") },
-                                    leadingIcon = {
-                                        Icon(
-                                            imageVector = Icons.Default.Person,
-                                            contentDescription = null,
-                                            tint = Indigo500,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    },
-                                    singleLine = true,
+                                Surface(
+                                    onClick = { onStepAcademicYear(-1) },
                                     shape = RoundedCornerShape(14.dp),
-                                    colors = fieldColors,
-                                    modifier = Modifier.weight(1.15f)
-                                )
+                                    color = if (state.darkMode) Slate800 else Slate50,
+                                    border = BorderStroke(1.dp, if (state.darkMode) Slate700 else Slate300),
+                                    modifier = Modifier
+                                        .size(width = 48.dp, height = 52.dp)
+                                        .testTag("decrement_academic_year_button")
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(
+                                            text = "−",
+                                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Black),
+                                            color = if (state.darkMode) Slate200 else Slate700
+                                        )
+                                    }
+                                }
                                 OutlinedTextField(
                                     value = state.settingsFormYear,
                                     onValueChange = onYearChange,
@@ -705,8 +724,27 @@ fun SettingsScreen(
                                     singleLine = true,
                                     shape = RoundedCornerShape(14.dp),
                                     colors = fieldColors,
-                                    modifier = Modifier.weight(0.85f)
+                                    modifier = Modifier.weight(1f)
                                 )
+                                Surface(
+                                    onClick = { onStepAcademicYear(1) },
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = Indigo600,
+                                    modifier = Modifier
+                                        .height(52.dp)
+                                        .testTag("increment_academic_year_button")
+                                ) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.padding(horizontal = 14.dp)
+                                    ) {
+                                        Text(
+                                            text = "+ سنة",
+                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Black),
+                                            color = Color.White
+                                        )
+                                    }
+                                }
                             }
 
                             Button(

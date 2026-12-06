@@ -1648,6 +1648,7 @@ fun OfficialPrintPreviewScreen(
     onSharePrintSummary: (templateType: String, monthKey: String) -> Unit = { _, _ -> },
     onSecChange: (String) -> Unit = {},
     onSubChange: (String) -> Unit = {},
+    onStepAcademicYear: (Int) -> Unit = {},
     onClosePrintMode: () -> Unit
 ) {
     BackHandler { onClosePrintMode() }
@@ -1915,7 +1916,10 @@ fun OfficialPrintPreviewScreen(
                         templates.forEach { (key, label) ->
                             val selected = templateType == key
                             Surface(
-                                onClick = { templateType = key },
+                                onClick = {
+                                    templateType = key
+                                    isLandscape = (key != "written_only")
+                                },
                                 shape = RoundedCornerShape(10.dp),
                                 color = if (selected) Indigo600 else Slate100,
                                 border = BorderStroke(1.dp, if (selected) Indigo600 else Slate300),
@@ -2126,6 +2130,21 @@ fun OfficialPrintPreviewScreen(
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
                             )
                         }
+
+                        Surface(
+                            onClick = { onStepAcademicYear(1) },
+                            shape = RoundedCornerShape(8.dp),
+                            color = Color(0xFFEEF2FF),
+                            border = BorderStroke(1.dp, Indigo400),
+                            modifier = Modifier.testTag("print_increment_year_button")
+                        ) {
+                            Text(
+                                text = "📅 ${state.settings.academicYear} (+1 سنة)",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
+                                color = Indigo600,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -2280,7 +2299,7 @@ fun OfficialPrintPreviewScreen(
                                             PrintCell(std.section, 48.dp)
                                             PrintCell(if (isIntisab) "معفي 🏠" else "${vDaily ?: "-"}", 58.dp)
                                             PrintCell(if (isIntisab) "-" else "${vPrac ?: "-"}", 58.dp)
-                                            PrintCell(if (isIntisab && vWrit != null) "$vWrit/80" else "${vWrit ?: "-"}", 64.dp)
+                                            PrintCell("${vWrit ?: "-"}", 64.dp)
                                             PrintCell(if (hasAny) "$sum" else "-", 82.dp, textColor = sumTxtColor)
                                             PrintCell(
                                                 if (isIntisab) "معفي" else if (hwMiss > 0) "$hwMiss نقص" else "ملتزم ✓",
@@ -2317,8 +2336,7 @@ fun OfficialPrintPreviewScreen(
                                         }
                                         val vWrit = writtenRaw.toIntOrNull()
                                         val displayWritten = if (isIntisab && vWrit != null) {
-                                            val conv = WaadCalculator.convertIntisabWrittenTo100(vWrit)
-                                            "$conv ($vWrit/80 انتساب)"
+                                            WaadCalculator.convertIntisabWrittenTo100(vWrit).toString()
                                         } else {
                                             writtenRaw.ifBlank { "-" }
                                         }

@@ -2198,6 +2198,21 @@ class WaadViewModel(
         showToast("تم حفظ الإعدادات الرسمية بنجاح ✅")
     }
 
+    fun stepAcademicYear(delta: Int) {
+        val state = _uiState.value
+        val current = state.settingsFormYear.ifBlank { state.settings.academicYear }
+        val nextYear = WaadCalculator.shiftAcademicYear(current, delta)
+        val updated = state.settings.copy(academicYear = nextYear)
+        repository.saveSettings(updated)
+        _uiState.update {
+            it.copy(
+                settings = updated,
+                settingsFormYear = nextYear
+            )
+        }
+        showToast("📅 تم تحديث العام الدراسي إلى ($nextYear) ✅")
+    }
+
     fun toggleDeleteMode() {
         _uiState.update { it.copy(isDeleteMode = !it.isDeleteMode) }
     }
@@ -2652,7 +2667,7 @@ class WaadViewModel(
                         <td>${escapeHtml(s.section)}</td>
                         <td>${if (isIntisab) "معفي 🏠" else (vDaily ?: "-")}</td>
                         <td>${if (isIntisab) "-" else (vPractical ?: "-")}</td>
-                        <td>${if (isIntisab && vWritten != null) "$vWritten / 80" else (vWritten ?: "-")}</td>
+                        <td>${vWritten ?: "-"}</td>
                         <td style="color:$sumColor;font-size:12px;">${if (hasAny) sum else "-"}</td>
                         <td style="color:${if (colorTheme && !isIntisab && hwMissing > 0) "#d97706" else "#000"};">${if (isIntisab) "معفي" else if (hwMissing > 0) "$hwMissing نقص" else "ملتزم"}</td>
                         <td style="color:${if (colorTheme && !isIntisab && absCount > 0) "#dc2626" else "#000"};">${if (isIntisab) "معفي" else if (absCount > 0) "$absCount يوم" else "0"}</td>
@@ -2692,17 +2707,16 @@ class WaadViewModel(
                     }
                     val writtenInt = writtenRaw.toIntOrNull()
                     val displayWritten = if (isIntisab && writtenInt != null) {
-                        val converted = WaadCalculator.convertIntisabWrittenTo100(writtenInt)
-                        "$converted (من 100 • $writtenInt/80 انتساب)"
+                        WaadCalculator.convertIntisabWrittenTo100(writtenInt).toString()
                     } else {
                         writtenRaw.ifBlank { "-" }
                     }
                     val gradeColor = if (!colorTheme || writtenRaw.isBlank()) "#000" else if (isIntisab) "#6d28d9" else "#312e81"
                     """
                     <tr>
-                        <td style="font-size:13px;padding:7px 6px;">${idx + 1}</td>
-                        <td style="text-align:right;padding:7px 12px;font-size:13px;">${escapeHtml(s.name)}${if (isIntisab) " (انتساب)" else ""}</td>
-                        <td style="font-size:14px;padding:7px 8px;color:$gradeColor;font-weight:900;">${escapeHtml(displayWritten)}</td>
+                        <td>${idx + 1}</td>
+                        <td style="text-align:right;padding-right:8px;">${escapeHtml(s.name)}${if (isIntisab) " (انتساب)" else ""}</td>
+                        <td style="color:$gradeColor;font-weight:900;">${escapeHtml(displayWritten)}</td>
                     </tr>
                     """.trimIndent()
                 }.joinToString("\n")
@@ -2711,9 +2725,9 @@ class WaadViewModel(
                 <table>
                     <thead>
                         <tr>
-                            <th style="width:8%;font-size:13px;padding:8px 6px;">ت</th>
-                            <th style="width:62%;font-size:13px;padding:8px 12px;">اسم الطالب</th>
-                            <th style="width:30%;font-size:13px;padding:8px 8px;">درجة التحريري</th>
+                            <th style="width:8%;">ت</th>
+                            <th style="width:62%;">اسم الطالب</th>
+                            <th style="width:30%;">درجة التحريري</th>
                         </tr>
                     </thead>
                     <tbody>$rows</tbody>
@@ -2903,26 +2917,51 @@ class WaadViewModel(
             """.trimIndent()
         } else ""
 
+        val rowCount = filtered.size
+        val cellFont: String
+        val cellPad: String
+        val cellLineHeight: String
+        val headerFont: String
+        val titleFont: String
+        val footerMargin: String
+        if (!isLandscape) {
+            when {
+                rowCount <= 28 -> { cellFont = "11.5px"; cellPad = "4.5px 6px"; cellLineHeight = "1.2"; headerFont = "12px"; titleFont = "15px"; footerMargin = "10px" }
+                rowCount <= 42 -> { cellFont = "10.5px"; cellPad = "2.6px 5px"; cellLineHeight = "1.14"; headerFont = "11.5px"; titleFont = "14px"; footerMargin = "8px" }
+                rowCount <= 55 -> { cellFont = "9.4px"; cellPad = "1.7px 4px"; cellLineHeight = "1.1"; headerFont = "11px"; titleFont = "13.5px"; footerMargin = "6px" }
+                else -> { cellFont = "8.6px"; cellPad = "1.3px 3px"; cellLineHeight = "1.06"; headerFont = "10.5px"; titleFont = "13px"; footerMargin = "5px" }
+            }
+        } else {
+            when {
+                rowCount <= 22 -> { cellFont = "10.5px"; cellPad = "3.5px 4px"; cellLineHeight = "1.18"; headerFont = "12px"; titleFont = "15px"; footerMargin = "10px" }
+                rowCount <= 35 -> { cellFont = "9.2px"; cellPad = "2px 3px"; cellLineHeight = "1.12"; headerFont = "11px"; titleFont = "14px"; footerMargin = "7px" }
+                else -> { cellFont = "8.4px"; cellPad = "1.4px 2.5px"; cellLineHeight = "1.06"; headerFont = "10.5px"; titleFont = "13px"; footerMargin = "5px" }
+            }
+        }
+
         return """
         <!DOCTYPE html>
         <html lang="ar" dir="rtl">
         <head>
             <meta charset="UTF-8">
             <style>
-                @page { size: $pageOrientation; margin: 0.7cm; }
-                body { font-family: sans-serif; direction: rtl; color: #000; margin: 0; padding: 10px; }
-                .header { display: flex; justify-content: space-between; border-bottom: 3px double $accentBorder; padding-bottom: 10px; margin-bottom: 12px; font-weight: bold; font-size: 13px; }
-                table { width: 100%; border-collapse: collapse; border: 2px solid $accentBorder; margin-bottom: 14px; }
-                th, td { border: 1px solid #000; padding: 5px 4px; font-size: 11px; text-align: center; font-weight: bold; }
+                @page { margin: 0.45cm; }
+                * { box-sizing: border-box; }
+                body { font-family: sans-serif; direction: rtl; color: #000; margin: 0; padding: 4px; }
+                .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2.5px double $accentBorder; padding-bottom: 6px; margin-bottom: 8px; font-weight: bold; font-size: $headerFont; line-height: 1.3; }
+                table { width: 100%; border-collapse: collapse; border: 2px solid $accentBorder; margin-bottom: 8px; }
+                thead { display: table-header-group; }
+                tr { page-break-inside: avoid; break-inside: avoid; }
+                th, td { border: 1px solid #000; padding: $cellPad; font-size: $cellFont; line-height: $cellLineHeight; text-align: center; font-weight: bold; }
                 th { background-color: $thBg; color: #000; }
                 tr:nth-child(even) td { background-color: ${if (colorTheme) "#f8fafc" else "transparent"}; }
-                .footer { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; font-weight: bold; font-size: 12px; }
+                .footer { display: flex; justify-content: space-between; align-items: center; margin-top: $footerMargin; font-weight: bold; font-size: 11px; page-break-inside: avoid; break-inside: avoid; }
             </style>
         </head>
         <body>
             <div class="header">
                 <div><div>${escapeHtml(state.settings.ministryName)}</div><div>${escapeHtml(state.settings.schoolName)}</div></div>
-                <div style="text-align:center;"><div style="font-size:16px;text-decoration:underline;">$reportTitle</div><div>العام الدراسي: ${escapeHtml(state.settings.academicYear)}</div></div>
+                <div style="text-align:center;"><div style="font-size:$titleFont;text-decoration:underline;">$reportTitle</div><div>العام الدراسي: ${escapeHtml(state.settings.academicYear)}</div></div>
                 <div style="text-align:left;"><div>المرحلة: ${escapeHtml(state.currentDept.name)} / ${escapeHtml(state.currentStage.name)}</div><div>الشعبة: ${escapeHtml(state.globalSec.ifBlank { "الكل" })} | المادة: $safeSub</div></div>
             </div>
             $tableHtml

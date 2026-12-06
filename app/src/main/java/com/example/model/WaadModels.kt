@@ -880,5 +880,30 @@ object WaadCalculator {
             .replace('ى', 'ي')
             .lowercase()
     }
+
+    /**
+     * Increments or decrements an academic year string (e.g. "2025 - 2026" or "2026-2025")
+     * by [delta] years, returning a clean normalized range such as "2026 - 2027".
+     */
+    fun shiftAcademicYear(currentYear: String, delta: Int): String {
+        val normalizedDigits = buildString(currentYear.length) {
+            for (ch in currentYear) {
+                append(
+                    when (ch) {
+                        in '٠'..'٩' -> ('0' + (ch - '٠'))
+                        in '۰'..'۹' -> ('0' + (ch - '۰'))
+                        else -> ch
+                    }
+                )
+            }
+        }
+        val years = Regex("\\d{4}").findAll(normalizedDigits).mapNotNull { it.value.toIntOrNull() }.toList()
+        val baseStart = when {
+            years.size >= 2 -> min(years[0], years[1]) + delta
+            years.size == 1 -> years[0] + delta
+            else -> 2025 + delta
+        }.coerceIn(2000, 2199)
+        return "$baseStart - ${baseStart + 1}"
+    }
 }
 

@@ -828,19 +828,43 @@
 
         /* 13. Print Media Styles */
         @media print {
-            body * { visibility: hidden; }
-            #printable-a4-sheet, #printable-a4-sheet * {
-                visibility: visible;
+            @page { margin: 0.45cm; }
+            html, body, #overlay-root, .fullscreen-overlay, .print-sheet-scroll {
+                height: auto !important;
+                min-height: 0 !important;
+                max-height: none !important;
+                overflow: visible !important;
+                position: static !important;
+                background: #FFF !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+            #app-root, #toast-container, #pin-lock-root, #modal-root, .no-print {
+                display: none !important;
             }
             #printable-a4-sheet {
-                position: absolute;
-                left: 0;
-                top: 0;
-                width: 100%;
+                position: static !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                margin: 0 !important;
+                padding: 4px !important;
                 box-shadow: none !important;
                 border: none !important;
+                border-radius: 0 !important;
                 background: #FFF !important;
                 color: #000 !important;
+                gap: 6px !important;
+            }
+            #printable-a4-sheet table {
+                width: 100% !important;
+                border-collapse: collapse !important;
+            }
+            #printable-a4-sheet thead {
+                display: table-header-group;
+            }
+            #printable-a4-sheet tr, .print-footer-block {
+                break-inside: avoid;
+                page-break-inside: avoid;
             }
         }
     </style>
@@ -3109,14 +3133,16 @@
                         <label style="font-size:11px;font-weight:800;color:var(--text-muted);display:block;margin-bottom:3px;">اسم المدرسة</label>
                         <input type="text" class="field-input" value="${escapeHtml(state.settingsFormSchool)}" oninput="state.settingsFormSchool=this.value; state.hasUnsavedSettings=true;" />
                     </div>
-                    <div style="display:grid;grid-template-columns:1.15fr 0.85fr;gap:8px;">
-                        <div>
-                            <label style="font-size:11px;font-weight:800;color:var(--text-muted);display:block;margin-bottom:3px;">اسم المدرس</label>
-                            <input type="text" class="field-input" value="${escapeHtml(state.settingsFormTeacher)}" oninput="state.settingsFormTeacher=this.value; state.hasUnsavedSettings=true;" />
-                        </div>
-                        <div>
-                            <label style="font-size:11px;font-weight:800;color:var(--text-muted);display:block;margin-bottom:3px;">العام الدراسي</label>
-                            <input type="text" class="field-input" value="${escapeHtml(state.settingsFormYear)}" oninput="state.settingsFormYear=this.value; state.hasUnsavedSettings=true;" />
+                    <div>
+                        <label style="font-size:11px;font-weight:800;color:var(--text-muted);display:block;margin-bottom:3px;">اسم المدرس</label>
+                        <input type="text" class="field-input" value="${escapeHtml(state.settingsFormTeacher)}" oninput="state.settingsFormTeacher=this.value; state.hasUnsavedSettings=true;" />
+                    </div>
+                    <div>
+                        <label style="font-size:11px;font-weight:800;color:var(--text-muted);display:block;margin-bottom:3px;">العام الدراسي</label>
+                        <div style="display:flex;align-items:center;gap:8px;">
+                            <button onclick="stepAcademicYear(-1)" style="width:46px;height:46px;border-radius:12px;background:var(--bg-sub);border:1px solid var(--border-color);color:var(--text-main);font-size:20px;font-weight:900;flex-shrink:0;" aria-label="إنقاص العام الدراسي">−</button>
+                            <input type="text" class="field-input" style="flex:1;text-align:center;font-weight:900;" value="${escapeHtml(state.settingsFormYear)}" oninput="state.settingsFormYear=this.value; state.hasUnsavedSettings=true;" />
+                            <button onclick="stepAcademicYear(1)" style="height:46px;padding:0 14px;border-radius:12px;background:#4F46E5;color:#FFF;font-size:13px;font-weight:900;flex-shrink:0;white-space:nowrap;" aria-label="زيادة العام الدراسي سنة">+ سنة</button>
                         </div>
                     </div>
                     <button onclick="saveOfficialSchoolSettings()" style="width:100%;height:50px;border-radius:14px;background:${state.hasUnsavedSettings ? '#059669' : '#4F46E5'};color:#FFF;font-size:14px;font-weight:900;display:flex;align-items:center;justify-content:center;gap:8px;">
@@ -3567,7 +3593,7 @@
                         <td>${escapeHtml(std.section)}</td>
                         <td>${isIntisab ? 'معفي 🏠' : (vD !== null ? vD : '-')}</td>
                         <td>${isIntisab ? '-' : (vP !== null ? vP : '-')}</td>
-                        <td>${isIntisab && vW !== null ? `${vW} / 80` : (vW !== null ? vW : '-')}</td>
+                        <td>${vW !== null ? vW : '-'}</td>
                         <td style="font-weight:900;color:${sumCol};">${hasAny ? sum : '-'}</td>
                         <td style="color:${pCfg.colorTheme && !isIntisab && hwMiss > 0 ? '#D97706' : '#000'};">${isIntisab ? 'معفي' : (hwMiss > 0 ? `${hwMiss} نقص` : 'ملتزم ✓')}</td>
                         <td style="color:${pCfg.colorTheme && !isIntisab && absCount > 0 ? '#E11D48' : '#000'};">${isIntisab ? 'معفي' : (absCount > 0 ? `${absCount} يوم` : '0')}</td>
@@ -3586,29 +3612,36 @@
             } else if (pCfg.templateType === "written_only") {
                 const mIdx = Math.max(1, Math.min(4, parseInt(pCfg.monthKey.replace("m", ""), 10) || 1));
                 const startField = (mIdx - 1) * 3 + 1;
+                const rowCount = sortedStudents.length;
+                const wFont = !pCfg.isLandscape
+                    ? (rowCount <= 28 ? "12px" : (rowCount <= 42 ? "10.5px" : (rowCount <= 55 ? "9.5px" : "8.6px")))
+                    : (rowCount <= 22 ? "11px" : (rowCount <= 35 ? "9.5px" : "8.5px"));
+                const wPad = !pCfg.isLandscape
+                    ? (rowCount <= 28 ? "4.5px 6px" : (rowCount <= 42 ? "2.6px 5px" : (rowCount <= 55 ? "1.7px 4px" : "1.3px 3px")))
+                    : (rowCount <= 22 ? "3.5px 5px" : (rowCount <= 35 ? "2px 4px" : "1.4px 3px"));
                 const rows = sortedStudents.map((std, idx) => {
                     const g = state.grades[`${std.id}_${activeSub}`] || {};
                     const isIntisab = maxG !== 10 && isStudentIntisab(std.id, state.studentTags);
                     const rawW = (g[`v${startField + 2}`] || "").toString().trim() || (maxG === 10 ? (g[`v${startField}`] || "").toString().trim() : "");
                     const wNum = rawW !== "" && !isNaN(parseInt(rawW, 10)) ? parseInt(rawW, 10) : null;
                     const displayW = (isIntisab && wNum !== null)
-                        ? `${convertIntisabWrittenTo100(wNum)} (من 100 • ${wNum}/80 انتساب)`
+                        ? String(convertIntisabWrittenTo100(wNum))
                         : (rawW || "-");
                     const gradeCol = (!pCfg.colorTheme || !rawW) ? "#000" : (isIntisab ? "#6D28D9" : "#312E81");
                     return `
                     <tr style="background:${pCfg.colorTheme && idx % 2 === 1 ? '#F8FAFC' : '#FFF'};">
-                        <td style="font-size:13px;padding:7px 6px;">${idx + 1}</td>
-                        <td style="text-align:right;font-weight:900;font-size:13px;padding:7px 12px;">${escapeHtml(std.name)}${isIntisab ? ' (انتساب)' : ''}</td>
-                        <td style="font-weight:900;font-size:14px;padding:7px 8px;color:${gradeCol};">${escapeHtml(displayW)}</td>
+                        <td style="font-size:${wFont};padding:${wPad};line-height:1.15;">${idx + 1}</td>
+                        <td style="text-align:right;font-weight:900;font-size:${wFont};padding:${wPad};padding-right:8px;line-height:1.15;">${escapeHtml(std.name)}${isIntisab ? ' (انتساب)' : ''}</td>
+                        <td style="font-weight:900;font-size:${wFont};padding:${wPad};line-height:1.15;color:${gradeCol};">${escapeHtml(displayW)}</td>
                     </tr>`;
                 }).join("");
                 tableHtml = `
-                <table style="width:100%;border-collapse:collapse;font-size:13px;text-align:center;border:2px solid ${borderCol};" border="1" cellpadding="6">
+                <table style="width:100%;border-collapse:collapse;font-size:${wFont};text-align:center;border:2px solid ${borderCol};" border="1">
                     <thead style="background:${headerBg};font-weight:900;">
                         <tr>
-                            <th style="width:8%;">ت</th>
-                            <th style="width:62%;">اسم الطالب</th>
-                            <th style="width:30%;">درجة التحريري</th>
+                            <th style="width:8%;padding:${wPad};">ت</th>
+                            <th style="width:62%;padding:${wPad};">اسم الطالب</th>
+                            <th style="width:30%;padding:${wPad};">درجة التحريري</th>
                         </tr>
                     </thead>
                     <tbody>${rows}</tbody>
@@ -3716,7 +3749,7 @@
             return `
             <div class="fullscreen-overlay" style="background:#E2E8F0;color:#0F172A;">
                 <!-- 1. Top Command & Export Header Bar -->
-                <div style="background:#0F172A;color:#FFF;padding:10px 12px;display:flex;flex-direction:column;gap:8px;">
+                <div class="no-print" style="background:#0F172A;color:#FFF;padding:10px 12px;display:flex;flex-direction:column;gap:8px;">
                     <div style="max-width:680px;margin:0 auto;width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;">
                         <div style="display:flex;align-items:center;gap:8px;">
                             <div style="width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,#6366F1,#9333EA);display:flex;align-items:center;justify-content:center;font-size:18px;">🖨️</div>
@@ -3743,7 +3776,7 @@
 
                 <!-- 2. Interactive Print Studio Customization Panel -->
                 ${pCfg.isPanelExpanded ? `
-                <div style="background:#FFF;border-bottom:1px solid #CBD5E1;padding:10px 12px;">
+                <div class="no-print" style="background:#FFF;border-bottom:1px solid #CBD5E1;padding:10px 12px;">
                     <div style="max-width:680px;margin:0 auto;display:flex;flex-direction:column;gap:8px;">
                         <div style="font-size:11px;font-weight:900;color:#475569;">📑 اختر نوع القالب الرسمي:</div>
                         <div style="display:flex;gap:6px;overflow-x:auto;">
@@ -3788,8 +3821,14 @@
                             <button onclick="togglePrintColorTheme()" style="border-radius:8px;padding:5px 8px;font-size:11px;font-weight:900;white-space:nowrap;background:${pCfg.colorTheme ? '#EEF2FF' : '#E2E8F0'};border:1px solid ${pCfg.colorTheme ? '#818CF8' : '#94A3B8'};color:${pCfg.colorTheme ? '#4F46E5' : '#0F172A'};">
                                 ${pCfg.colorTheme ? '🎨 ملون رسمي' : '⚫ ليزري أبيض وأسود'}
                             </button>
+                            <button onclick="togglePrintOrientation()" style="border-radius:8px;padding:5px 8px;font-size:11px;font-weight:900;white-space:nowrap;background:#F1F5F9;border:1px solid #CBD5E1;color:#0F172A;">
+                                ${pCfg.isLandscape ? '📐 ورقة A4 أفقية' : '📄 ورقة A4 عمودية'}
+                            </button>
                             <button onclick="togglePrintSupervisorSign()" style="border-radius:8px;padding:5px 8px;font-size:11px;font-weight:900;white-space:nowrap;background:${pCfg.showSupervisorSign ? '#ECFDF5' : '#F1F5F9'};border:1px solid ${pCfg.showSupervisorSign ? '#10B981' : '#CBD5E1'};color:${pCfg.showSupervisorSign ? '#047857' : '#334155'};">
                                 ${pCfg.showSupervisorSign ? '👔 توقيع المشرف: مفعل' : '👔 + توقيع المشرف'}
+                            </button>
+                            <button onclick="stepAcademicYear(1)" style="border-radius:8px;padding:5px 8px;font-size:11px;font-weight:900;white-space:nowrap;background:#EEF2FF;border:1px solid #818CF8;color:#4F46E5;">
+                                📅 ${escapeHtml(state.settings.academicYear)} (+1 سنة)
                             </button>
                         </div>
                     </div>
@@ -3797,8 +3836,8 @@
                 ` : ''}
 
                 <!-- 3. Printable A4 Paper Sheet Preview -->
-                <div style="padding:12px;overflow-y:auto;flex:1;">
-                    <div id="printable-a4-sheet" style="max-width:860px;margin:0 auto;background:#FFF;color:#000;border-radius:8px;border:1px solid #CBD5E1;padding:16px;box-shadow:0 4px 15px rgba(0,0,0,0.08);display:flex;flex-direction:column;gap:12px;">
+                <div class="print-sheet-scroll" style="padding:12px;overflow-y:auto;flex:1;">
+                    <div id="printable-a4-sheet" style="max-width:860px;margin:0 auto;background:#FFF;color:#000;border-radius:8px;border:1px solid #CBD5E1;padding:14px;box-shadow:0 4px 15px rgba(0,0,0,0.08);display:flex;flex-direction:column;gap:8px;">
                         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;border-bottom:2px solid ${borderCol};padding-bottom:8px;">
                             <div>
                                 <div style="font-size:12px;font-weight:900;">${escapeHtml(state.settings.ministryName)}</div>
@@ -3830,7 +3869,7 @@
                             </tbody>
                         </table>
 
-                        <div style="display:flex;justify-content:space-around;padding:14px 0 6px;text-align:center;font-size:12px;font-weight:900;">
+                        <div class="print-footer-block" style="display:flex;justify-content:space-around;padding:10px 0 4px;text-align:center;font-size:11px;font-weight:900;">
                             <div>
                                 <div>توقيع مدرس المادة</div>
                                 <div style="margin-top:6px;">${escapeHtml(state.settings.teacherName)}</div>
@@ -5605,11 +5644,16 @@
             state.printConfig.isPanelExpanded = !state.printConfig.isPanelExpanded;
             renderApp();
         }
-        function setPrintTemplate(t) { state.printConfig.templateType = t; renderApp(); }
+        function setPrintTemplate(t) {
+            state.printConfig.templateType = t;
+            state.printConfig.isLandscape = (t !== "written_only");
+            renderApp();
+        }
         function setPrintMonth(m) { state.printConfig.monthKey = m; renderApp(); }
         function setPrintBlankCols(c) { state.printConfig.blankColumnsCount = c; renderApp(); }
         function setPrintSortOrder(s) { state.printConfig.sortOrder = s; renderApp(); }
         function togglePrintColorTheme() { state.printConfig.colorTheme = !state.printConfig.colorTheme; renderApp(); }
+        function togglePrintOrientation() { state.printConfig.isLandscape = !state.printConfig.isLandscape; renderApp(); }
         function togglePrintSupervisorSign() { state.printConfig.showSupervisorSign = !state.printConfig.showSupervisorSign; renderApp(); }
 
         function exportCurrentGradesExcel() {
@@ -5966,6 +6010,27 @@
         }
 
         // Settings & Structure Actions
+        function shiftAcademicYear(currentYear, delta) {
+            const normalized = String(currentYear || "").replace(/[٠-٩]/g, d => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[۰-۹]/g, d => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)));
+            const matches = normalized.match(/\d{4}/g);
+            let baseStart = 2025 + delta;
+            if (matches && matches.length >= 2) {
+                baseStart = Math.min(parseInt(matches[0], 10), parseInt(matches[1], 10)) + delta;
+            } else if (matches && matches.length === 1) {
+                baseStart = parseInt(matches[0], 10) + delta;
+            }
+            baseStart = Math.max(2000, Math.min(2199, baseStart));
+            return `${baseStart} - ${baseStart + 1}`;
+        }
+        function stepAcademicYear(delta) {
+            const current = (state.settingsFormYear || state.settings.academicYear || "2025 - 2026").trim();
+            const nextYear = shiftAcademicYear(current, delta);
+            state.settingsFormYear = nextYear;
+            state.settings.academicYear = nextYear;
+            saveDatabase();
+            renderApp();
+            showToast(`📅 تم تحديث العام الدراسي إلى (${nextYear}) ✅`);
+        }
         function saveOfficialSchoolSettings() {
             state.settings.ministryName = (state.settingsFormMinistry || "").trim() || "وزارة التربية";
             state.settings.schoolName = (state.settingsFormSchool || "").trim() || "اعدادية الزيتون المهنية للبنين";
@@ -6265,7 +6330,7 @@
         async function forceRefreshOfflineCache(showNotification = false) {
             if (!("caches" in window)) return;
             try {
-                const cache = await caches.open("bousalat-alustadh-v4.5-offline-v11");
+                const cache = await caches.open("bousalat-alustadh-v4.5-offline-v13");
                 const htmlHeaders = { "Content-Type": "text/html; charset=utf-8" };
                 let freshHtml = null;
 
